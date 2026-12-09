@@ -59,6 +59,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWords;
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo;
 import helium314.keyboard.latin.suggestions.SuggestionStripView;
 import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor;
+import helium314.keyboard.latin.suggestions.TranslateBarView;
 import helium314.keyboard.latin.touchinputconsumer.GestureConsumer;
 import helium314.keyboard.latin.utils.ColorUtilKt;
 import helium314.keyboard.latin.utils.GestureDataGatheringKt;
@@ -94,6 +95,7 @@ import androidx.annotation.RequiresApi;
  */
 public class LatinIME extends InputMethodService implements
         SuggestionStripView.Listener, SuggestionStripViewAccessor,
+        TranslateBarView.Listener,
         DictionaryFacilitator.DictionaryInitializationListener {
     static final String TAG = LatinIME.class.getSimpleName();
     private static final boolean TRACE = false;
@@ -117,6 +119,8 @@ public class LatinIME extends InputMethodService implements
 
     // TODO: Move these {@link View}s to {@link KeyboardSwitcher}.
     private SuggestionStripView mSuggestionStripView;
+    private TranslateBarView mTranslateBarView;
+    private boolean mTranslateBarOpen = false;
 
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
@@ -688,6 +692,58 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.setRtl(mRichImm.getCurrentSubtype().isRtlSubtype());
             mSuggestionStripView.setListener(this, view);
         }
+        mTranslateBarView = view.findViewById(R.id.translate_bar);
+        if (mTranslateBarView != null) {
+            mTranslateBarView.setListener(this);
+            final SettingsValues sv = mSettings.getCurrent();
+            if (mTranslateBarOpen && sv != null && !sv.mInputAttributes.mIsPasswordField) {
+                mTranslateBarView.show(sv.mColors);
+            } else {
+                mTranslateBarView.hide();
+            }
+        }
+    }
+
+    public void toggleTranslateBar() {
+        if (mTranslateBarView == null) return;
+        final SettingsValues sv = mSettings.getCurrent();
+        if (sv != null && sv.mInputAttributes.mIsPasswordField) {
+            mTranslateBarOpen = false;
+            mTranslateBarView.hide();
+            return;
+        }
+        mTranslateBarOpen = !mTranslateBarOpen;
+        if (mTranslateBarOpen) {
+            if (hasSuggestionStripView()) {
+                mSuggestionStripView.setToolbarVisibility(false);
+            }
+            mTranslateBarView.show(sv != null ? sv.mColors : null);
+        } else {
+            mTranslateBarView.hide();
+        }
+        mTranslateBarView.requestLayout();
+    }
+
+    @Nullable
+    @Override
+    public CharSequence getTextBeforeCursorForTranslate(final int maxChars) {
+        final CharSequence cached = mInputLogic.mConnection.getTextBeforeCursor(maxChars, 0);
+        if (cached != null && cached.length() > 0) {
+            return cached;
+        }
+        final android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
+        return ic != null ? ic.getTextBeforeCursor(maxChars, 0) : cached;
+    }
+
+    @Override
+    public void applyTranslation(@Nullable final String originalText, @NonNull final String translatedText, final boolean replaceOriginal) {
+        mInputLogic.applyTranslatedText(originalText, translatedText, replaceOriginal);
+        mKeyboardSwitcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+    }
+
+    @Override
+    public void onTranslateBarClosed() {
+        mTranslateBarOpen = false;
     }
 
     @Override
@@ -914,6 +970,14 @@ public class LatinIME extends InputMethodService implements
                 currentSettingsValues.mGestureTrailEnabled,
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
 
+        if (mTranslateBarView != null) {
+            if (mTranslateBarOpen && !currentSettingsValues.mInputAttributes.mIsPasswordField) {
+                mTranslateBarView.show(currentSettingsValues.mColors);
+            } else {
+                mTranslateBarView.hide();
+            }
+        }
+
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
     }
 
@@ -946,6 +1010,9 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
+        if (mTranslateBarView != null) {
+            mTranslateBarView.cancelPending();
+        }
         cleanupInternalStateForFinishInput();
     }
 
@@ -986,6 +1053,9 @@ public class LatinIME extends InputMethodService implements
                 && ((oldSelEnd == newSelEnd && oldSelStart != newSelStart) || (oldSelEnd != newSelEnd && oldSelStart == newSelStart)))
                 return;
             mKeyboardSwitcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        }
+        if (isInputViewShown() && mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+            mTranslateBarView.onSelectionOrVoiceUpdated();
         }
     }
 
@@ -1131,7 +1201,8 @@ public class LatinIME extends InputMethodService implements
             final boolean noFullscreen = (ei.imeOptions & EditorInfo.IME_FLAG_NO_FULLSCREEN) != 0;
             if (noExtractUi || noFullscreen) return false;
             if (mSuggestionStripView == null) return false;
-            final int usedHeight = mKeyboardSwitcher.getVisibleKeyboardView().getHeight() + mSuggestionStripView.getHeight();
+            final int translateBarHeight = (mTranslateBarView != null && mTranslateBarView.isShown()) ? mTranslateBarView.getHeight() : 0;
+            final int usedHeight = mKeyboardSwitcher.getVisibleKeyboardView().getHeight() + mSuggestionStripView.getHeight() + translateBarHeight;
             final int availableHeight = getResources().getDisplayMetrics().heightPixels;
             return usedHeight > availableHeight * 0.6; // if we have less than 40% available, use fullscreen mode
         }
@@ -1251,6 +1322,9 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+            mTranslateBarView.onUserInputChanged();
+        }
     }
 
     public void onTextInput(@Nullable String rawText) {
@@ -1262,6 +1336,9 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
         mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+            mTranslateBarView.onUserInputChanged();
+        }
     }
 
     public void onStartBatchInput() {
@@ -1366,6 +1443,9 @@ public class LatinIME extends InputMethodService implements
         InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
+        if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+            mTranslateBarView.onUserInputChanged();
+        }
     }
 
     /**

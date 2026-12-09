@@ -44,6 +44,18 @@ class MathEvaluatorTest {
     }
 
     @Test
+    fun vietnameseThousandsAndChainedCalculations() {
+        assertEquals("9.448", MathEvaluator.evaluateFromTextBeforeEquals("123+5869=5.992+ 3456"))
+        assertEquals("9.448", MathEvaluator.evaluateFromTextBeforeEquals("5.992+3.456"))
+        assertEquals("1.500.000", MathEvaluator.evaluateFromTextBeforeEquals("1.000.000+500.000"))
+        assertEquals("3.561,99", MathEvaluator.evaluateFromTextBeforeEquals("3.461,99+100"))
+        assertEquals("1.250.000", MathEvaluator.evaluateFromTextBeforeEquals("2.5tr/2"))
+        assertEquals("3.000.000", MathEvaluator.evaluateFromTextBeforeEquals("1,5tr*2"))
+        assertEquals("1", MathEvaluator.evaluateFromTextBeforeEquals("0.125*8"))
+        assertNull(MathEvaluator.evaluateFromTextBeforeEquals("123+5869=5.992"))
+    }
+
+    @Test
     fun extractsFromProseAndIgnoresNonMath() {
         assertEquals("600.000", MathEvaluator.evaluateFromTextBeforeEquals("Tổng tiền 150k*4"))
         assertEquals("600.000", MathEvaluator.evaluateFromTextBeforeEquals("Tổng:150k*4"))

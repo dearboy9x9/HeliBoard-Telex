@@ -225,7 +225,9 @@ class KeyboardSwitcher private constructor() {
         }
         val stripContainer = inputView.stripContainer
         val stripHeight = if (stripContainer.isShown) stripContainer.height else 0
-        var visibleTopY = inputHeight - (if (visibleKeyboardView.isShown) visibleKeyboardView.height else 0) - stripHeight
+        val translateBar = inputView.translateBar
+        val translateBarHeight = if (translateBar.isShown) translateBar.height else 0
+        var visibleTopY = inputHeight - (if (visibleKeyboardView.isShown) visibleKeyboardView.height else 0) - stripHeight - translateBarHeight
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = themeContext.resources.displayMetrics.heightPixels
 
@@ -713,5 +715,6 @@ class KeyboardSwitcher private constructor() {
         private val InputViewBinding.clipboardStripScrollView get() = mainKeyboardFrame.stripContainer.clipboardStripScrollView
         private val InputViewBinding.suggestionStripView get() = mainKeyboardFrame.stripContainer.suggestionStripView
         private val InputViewBinding.stripContainer get() = mainKeyboardFrame.stripContainer.root
+        private val InputViewBinding.translateBar get() = mainKeyboardFrame.translateBar
     }
 }

@@ -275,6 +275,31 @@ public final class InputLogic {
     }
 
     /**
+     * Applies a translated string from the inline Translate bar.
+     * When [replaceOriginal] is true and the text immediately before cursor still matches [originalText],
+     * replaces that original text atomically while cleanly resetting composing / VietTelex state.
+     */
+    public void applyTranslatedText(@Nullable final String originalText,
+            @NonNull final String translatedText, final boolean replaceOriginal) {
+        mConnection.beginBatchEdit();
+        if (mWordComposer.isComposingWord()) {
+            mConnection.finishComposingText();
+        }
+        VietTelexHooks.resetContext(mWordComposer);
+        resetComposingState(true /* alsoResetLastComposedWord */);
+        if (replaceOriginal && originalText != null && !originalText.isEmpty()) {
+            final CharSequence before = mConnection.getTextBeforeCursor(originalText.length(), 0);
+            if (before != null && before.toString().equals(originalText)) {
+                mConnection.deleteTextBeforeCursor(originalText.length());
+            }
+        }
+        mConnection.commitText(translatedText, 1);
+        mConnection.endBatchEdit();
+        mSpaceState = SpaceState.NONE;
+        mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+    }
+
+    /**
      * A suggestion was picked from the suggestion strip.
      * @param settingsValues the current values of the settings.
      * @param suggestionInfo the suggestion info.
@@ -895,6 +920,7 @@ public final class InputLogic {
                 // We need to switch to the shortcut IME. This is handled by LatinIME since the
                 // input logic has no business with IME switching.
             case KeyCode.EMOJI, KeyCode.TOGGLE_ONE_HANDED_MODE, KeyCode.SWITCH_ONE_HANDED_MODE, KeyCode.TOGGLE_FLOATING_WINDOW,
+                 KeyCode.TRANSLATE,
                  KeyCode.KEY_REPEAT: // can be configured on main layout using !code/-11000, and we shouldn't crash on this in debug mode
                 break;
             default:

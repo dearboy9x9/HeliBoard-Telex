@@ -17,18 +17,18 @@ object MathEvaluator {
     private const val MAX_LOOKBACK_CHARS = 50
     private const val MAX_MAGNITUDE = 1e15
 
-    // Atom: optional unary +/-, optional '(', number with optional k/tr/%, optional ')'
+    // Atom: optional unary +/-, optional '(', number (supporting VN '.' thousands & ',' decimal) with optional k/tr/%, optional ')'
     private const val ATOM_PATTERN =
-        """(?:[+\-]\s*)?(?:\(\s*)*(?:[+\-]\s*)?\d+(?:\.\d+)?(?:(?:[tT][rR]|[kK])|%)?(?:\s*\))*"""
+        """(?:[+\-]\s*)?(?:\(\s*)*(?:[+\-]\s*)?\d+(?:[.,]\d+)*(?:(?:[tT][rR]|[kK])|%)?(?:\s*\))*"""
 
     // Binary operator: +, -, *, /, ×, ÷, x, X, or ':' (excluding prose colon like "1: 5+5" where ':' has no space before it and space after it)
     private const val BINARY_OP_PATTERN =
         """(?:\s*[+\-*/×÷xX]\s*|\s+:\s*|:(?!\s))"""
 
     // Matches a valid math expression anchored at the end of the text before '='.
-    // Lookbehind prevents matching inside words/identifiers (e.g. "a1+2" or "test50k").
+    // Lookbehind prevents matching inside words/identifiers (e.g. "a1+2", "a1,5+2", or "test50k").
     private val TRAILING_EXPRESSION_REGEX = Regex(
-        """(?<![\p{L}\d_.])($ATOM_PATTERN(?:$BINARY_OP_PATTERN$ATOM_PATTERN)*)$"""
+        """(?<![\p{L}\d_.])(?<!\d,)($ATOM_PATTERN(?:$BINARY_OP_PATTERN$ATOM_PATTERN)*)$"""
     )
 
     // Detects at least one infix operator, '%', or Vietnamese unit suffix ('k' / 'tr')
@@ -37,6 +37,11 @@ object MathEvaluator {
         """(?:[tT][rR]|[kK]|%|[\d\)kKrR%]\s*[+\-*/×÷:xX])"""
     )
 
+    // Step A: Vietnamese thousand separator dots (starts with 1-9, followed by one or more .ddd groups).
+    // Preserves decimals < 1 (e.g. 0.125) and non-3-digit decimals (e.g. 2.5, 3.14).
+    private val VN_THOUSAND_DOT_REGEX = Regex("""(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])""")
+    // Step B: Vietnamese decimal comma between digits -> dot for exp4j (e.g. 3461,99 -> 3461.99).
+    private val VN_DECIMAL_COMMA_REGEX = Regex("""(\d),(\d)""")
     private val TR_SUFFIX_REGEX = Regex("""(\d+(?:\.\d+)?)[tT][rR]""")
     private val K_SUFFIX_REGEX = Regex("""(\d+(?:\.\d+)?)[kK]""")
     private val ADD_SUB_PERCENT_REGEX = Regex("""([+-])(\d+(?:\.\d+)?)%""")
@@ -56,6 +61,7 @@ object MathEvaluator {
                 .let { if (it.length > MAX_LOOKBACK_CHARS) it.substring(it.length - MAX_LOOKBACK_CHARS) else it }
                 .substringAfterLast('\n')
                 .substringAfterLast('\r')
+                .substringAfterLast('=')
                 .trimEnd()
             if (snippet.isEmpty()) return null
 
@@ -96,7 +102,14 @@ object MathEvaluator {
         var expr = WHITESPACE_REGEX.replace(raw, "")
         if (expr.isEmpty()) return null
 
-        // 2. Replace Vietnamese-friendly operators: x/× -> *, :/÷ -> /
+        // 2. Step A: Strip Vietnamese thousand separator dots (e.g. 5.992 -> 5992, 1.250.000 -> 1250000, 3.461,99 -> 3461,99)
+        // Does NOT touch decimals < 1 (0.125) or non-3-digit decimals (2.5, 3.14).
+        expr = VN_THOUSAND_DOT_REGEX.replace(expr) { it.value.replace(".", "") }
+
+        // 3. Step B: Convert Vietnamese decimal comma between digits to dot for exp4j (e.g. 3461,99 -> 3461.99, 1,5tr -> 1.5tr)
+        expr = VN_DECIMAL_COMMA_REGEX.replace(expr, "$1.$2")
+
+        // 4. Step C: Replace Vietnamese-friendly operators: x/× -> *, :/÷ -> /
         expr = expr
             .replace('×', '*')
             .replace('x', '*')
@@ -104,12 +117,12 @@ object MathEvaluator {
             .replace('÷', '/')
             .replace(':', '/')
 
-        // 3. Expand Vietnamese currency suffixes (tr -> *1000000, k -> *1000)
+        // 5. Expand Vietnamese currency suffixes (tr -> *1000000, k -> *1000)
         // Parentheses preserve precedence (e.g. 10000/2k -> 10000/(2*1000) = 5).
         expr = TR_SUFFIX_REGEX.replace(expr, "($1*1000000)")
         expr = K_SUFFIX_REGEX.replace(expr, "($1*1000)")
 
-        // 4. Expand percentage shortcuts: A-B% -> (A)*(1-(B/100.0)), A+B% -> (A)*(1+(B/100.0))
+        // 6. Expand percentage shortcuts: A-B% -> (A)*(1-(B/100.0)), A+B% -> (A)*(1+(B/100.0))
         expr = expandPercentages(expr)
 
         return expr.takeIf { it.isNotEmpty() }

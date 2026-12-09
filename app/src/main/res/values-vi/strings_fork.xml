@@ -4,4 +4,13 @@
     <string name="suggestions_in_strip">Số gợi ý trên thanh gợi ý</string>
     <string name="math_eval_title">Tính nhẩm nhanh khi gõ dấu \"=\"</string>
     <string name="math_eval_summary">Tự động tính biểu thức toán học ngay khi bấm \'=\' (VD: 150k*4=600.000)</string>
+    <string name="translate">Dịch</string>
+    <string name="translate_clipboard">Dịch Clipboard</string>
+    <string name="translate_hint">Gõ để dịch hoặc bấm Dịch Clipboard</string>
+    <string name="translate_loading">Đang dịch…</string>
+    <string name="translate_apply_replace">Thay</string>
+    <string name="translate_apply_insert">Chèn</string>
+    <string name="translate_clipboard_empty">Clipboard trống</string>
+    <string name="translate_swap_desc">Đảo chiều ngôn ngữ</string>
+    <string name="translate_close_desc">Đóng thanh dịch</string>
 </resources>
