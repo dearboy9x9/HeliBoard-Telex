@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Strings for HeliBoard Telex features that are not Vietnamese-specific; kept out of strings.xml to avoid upstream merge conflicts -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="suggestions_in_strip">Suggestions shown in the bar</string>
+    <string name="math_eval_title">Quick math calculation (=)</string>
+    <string name="math_eval_summary">Automatically evaluate math expressions when typing \'=\' (e.g. 150k*4=600.000)</string>
+    <string name="theme_name_ios_light" translatable="false" tools:keep="@string/theme_name_ios_light">iOS Light</string>
+    <string name="theme_name_ios_dark" translatable="false" tools:keep="@string/theme_name_ios_dark">iOS Dark</string>
 </resources>

@@ -66,6 +66,7 @@ import helium314.keyboard.latin.utils.GestureDataGatheringKt;
 import helium314.keyboard.latin.utils.InputTypeUtils;
 import helium314.keyboard.latin.utils.IntentUtils;
 import helium314.keyboard.latin.utils.Log;
+import helium314.keyboard.latin.utils.MathEvaluator;
 import helium314.keyboard.latin.utils.BackgroundGatheringCache;
 import helium314.keyboard.latin.utils.RecapitalizeMode;
 import helium314.keyboard.latin.utils.RecapitalizeStatus;
@@ -1255,6 +1256,11 @@ public final class InputLogic {
 
             enterInlineEmojiSearchIfNeeded(codePoint, settingsValues);
 
+            final CharSequence textBeforeEquals =
+                    (codePoint == '=' && settingsValues.mMathEvalEnabled && !settingsValues.mInputAttributes.mIsPasswordField)
+                            ? mConnection.getTextBeforeCursor(50, 0)
+                            : null;
+
             mConnection.commitCodePoint(codePoint);
 
             if (isInlineEmojiSearchAction()) {
@@ -1263,6 +1269,13 @@ public final class InputLogic {
                 // Set punctuation right away. onUpdateSelection will fire but tests whether it is
                 // already displayed or not, so it's okay.
                 mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+            }
+
+            if (textBeforeEquals != null) {
+                final String mathResult = MathEvaluator.evaluateFromTextBeforeEquals(textBeforeEquals);
+                if (mathResult != null && !mathResult.isEmpty()) {
+                    mConnection.commitText(mathResult, 1);
+                }
             }
         }
 

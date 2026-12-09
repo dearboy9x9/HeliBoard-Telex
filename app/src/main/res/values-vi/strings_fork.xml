@@ -2,4 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <string name="suggestions_in_strip">Số gợi ý trên thanh gợi ý</string>
+    <string name="math_eval_title">Tính nhẩm nhanh khi gõ dấu \"=\"</string>
+    <string name="math_eval_summary">Tự động tính biểu thức toán học ngay khi bấm \'=\' (VD: 150k*4=600.000)</string>
 </resources>

@@ -10,7 +10,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        applicationId = "com.kien.ioskeyboard"
         minSdk = 21
         targetSdk = 37
         versionCode = 4300
@@ -40,7 +40,6 @@ android {
             // and for better performance in case users want to install a debug APK
             isMinifyEnabled = true
             isJniDebuggable = false
-            applicationIdSuffix = ".debug"
         }
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
@@ -66,7 +65,7 @@ android {
             }
             variant.outputs.forEach { output ->
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = "HeliBoard-Telex_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = "iOS-Key-VN_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }
@@ -125,6 +124,9 @@ dependencies {
 
     // kotlin
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+
+    // math evaluation
+    implementation("net.objecthunter:exp4j:0.4.8")
 
     // compose
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")

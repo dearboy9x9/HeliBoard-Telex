@@ -159,6 +159,7 @@ public class SettingsValues {
     public final boolean mSuggestClipboardContent;
     public final boolean mIncognitoModeEnabled;
     public final boolean mLongPressSymbolsForNumpad;
+    public final boolean mMathEvalEnabled;
 
     // From the input box
     @NonNull
@@ -341,6 +342,7 @@ public class SettingsValues {
         mFontSizeMultiplierEmoji = prefs.getFloat(Settings.PREF_EMOJI_FONT_SCALE, Defaults.PREF_EMOJI_FONT_SCALE);
         mEmojiKeyFit = prefs.getBoolean(Settings.PREF_EMOJI_KEY_FIT, Defaults.PREF_EMOJI_KEY_FIT);
         mPunctuationSuggestions = Settings.readPunctuationSuggestions(context);
+        mMathEvalEnabled = prefs.getBoolean(Settings.PREF_MATH_EVAL_ENABLED, Defaults.PREF_MATH_EVAL_ENABLED);
     }
 
     public boolean needsToLookupSuggestions() {

@@ -49,6 +49,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val STYLE_ROUNDED = "Rounded"
 
         // new themes that are just colors
+        const val THEME_IOS_LIGHT = "ios_light"
+        const val THEME_IOS_DARK = "ios_dark"
         const val THEME_LIGHT = "light"
         const val THEME_HOLO_WHITE = "holo_white"
         const val THEME_DARK = "dark"
@@ -66,6 +68,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
+            if (!isNight) THEME_IOS_LIGHT else null,
+            THEME_IOS_DARK,
             if (!isNight) THEME_LIGHT else null, THEME_DARK,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) THEME_DYNAMIC else null,
             if (prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == STYLE_HOLO) THEME_HOLO_WHITE else null,
@@ -150,8 +154,32 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             return when (themeName) {
                 THEME_DYNAMIC -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
-                    else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight)
+                    else getThemeColors(THEME_IOS_LIGHT, themeStyle, context, prefs, isNight)
                 }
+                THEME_IOS_LIGHT -> DefaultColors(
+                    themeStyle,
+                    hasBorders,
+                    "#007AFF".toColorInt(),
+                    "#D1D4D9".toColorInt(),
+                    "#FFFFFF".toColorInt(),
+                    "#ACB3BF".toColorInt(),
+                    "#FFFFFF".toColorInt(),
+                    "#000000".toColorInt(),
+                    "#73000000".toColorInt(),
+                    keyboardBackground = backgroundImage
+                )
+                THEME_IOS_DARK -> DefaultColors(
+                    themeStyle,
+                    hasBorders,
+                    "#0A84FF".toColorInt(),
+                    "#1C1C1E".toColorInt(),
+                    "#48484A".toColorInt(),
+                    "#2C2C2E".toColorInt(),
+                    "#48484A".toColorInt(),
+                    "#FFFFFF".toColorInt(),
+                    "#99FFFFFF".toColorInt(),
+                    keyboardBackground = backgroundImage
+                )
                 THEME_LIGHT -> DefaultColors(
                     themeStyle,
                     hasBorders,
