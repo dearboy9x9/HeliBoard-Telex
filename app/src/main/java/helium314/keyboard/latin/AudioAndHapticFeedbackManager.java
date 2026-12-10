@@ -10,9 +10,13 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.SoundPool;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Vibrator;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 import helium314.keyboard.event.HapticEvent;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
@@ -33,6 +37,7 @@ public final class AudioAndHapticFeedbackManager {
 
     private static final int SOUND_POOL_MAX_STREAMS = 6;
     private static final float SOUND_POOL_DEFAULT_VOLUME = 0.65f;
+    private static final long PREVIEW_SPACE_DELAY_MS = 150L;
 
     private Context mAppContext;
     private AudioManager mAudioManager;
@@ -44,6 +49,8 @@ public final class AudioAndHapticFeedbackManager {
     private volatile boolean mStandardSoundLoaded = false;
     private volatile boolean mModifierSoundLoaded = false;
     private volatile float mPendingPreviewVolume = -1f;
+    private volatile boolean mPendingPreviewWithSpace = false;
+    private final Handler mPreviewHandler = new Handler(Looper.getMainLooper());
 
     private SettingsValues mSettingsValues;
     private volatile String mActiveSoundProfile = Defaults.PREF_KEYPRESS_SOUND_PROFILE;
@@ -75,6 +82,16 @@ public final class AudioAndHapticFeedbackManager {
         initSoundPoolIfNeeded(mAppContext);
     }
 
+    private static float randomRate(final boolean isModifier) {
+        final ThreadLocalRandom rng = ThreadLocalRandom.current();
+        if (isModifier) {
+            // Space / Backspace / Enter: subtle 0.98f..1.02f variation
+            return 0.98f + rng.nextFloat() * 0.04f;
+        }
+        // Standard letter keys: natural 0.97f..1.03f variation
+        return 0.97f + rng.nextFloat() * 0.06f;
+    }
+
     private synchronized void initSoundPoolIfNeeded(final Context context) {
         if (mSoundPool != null || context == null) {
             return;
@@ -95,10 +112,15 @@ public final class AudioAndHapticFeedbackManager {
                 if (sampleId == mStandardSoundId) {
                     mStandardSoundLoaded = true;
                     final float pendingVol = mPendingPreviewVolume;
+                    final boolean withSpace = mPendingPreviewWithSpace;
                     if (pendingVol > 0f) {
                         mPendingPreviewVolume = -1f;
+                        mPendingPreviewWithSpace = false;
                         try {
-                            soundPool.play(mStandardSoundId, pendingVol, pendingVol, 1, 0, 1.0f);
+                            soundPool.play(mStandardSoundId, pendingVol, pendingVol, 1, 0, randomRate(false));
+                            if (withSpace) {
+                                schedulePreviewModifierSound(SOUND_PROFILE_IOS_SOFT, pendingVol);
+                            }
                         } catch (final Throwable ignored) {
                             // Ignore audio errors on preview
                         }
@@ -118,7 +140,9 @@ public final class AudioAndHapticFeedbackManager {
     }
 
     public synchronized void releaseSoundPool() {
+        mPreviewHandler.removeCallbacksAndMessages(null);
         mPendingPreviewVolume = -1f;
+        mPendingPreviewWithSpace = false;
         mStandardSoundLoaded = false;
         mModifierSoundLoaded = false;
         mStandardSoundId = 0;
@@ -215,7 +239,7 @@ public final class AudioAndHapticFeedbackManager {
             return false;
         }
         try {
-            return pool.play(soundId, volume, volume, 1, 0, 1.0f) != 0;
+            return pool.play(soundId, volume, volume, 1, 0, randomRate(isModifier)) != 0;
         } catch (final Throwable ignored) {
             return false;
         }
@@ -262,9 +286,27 @@ public final class AudioAndHapticFeedbackManager {
         }
     }
 
+    private void schedulePreviewModifierSound(final String profile, final float volume) {
+        mPreviewHandler.postDelayed(() -> {
+            if (mAudioManager == null || mAudioManager.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
+                return;
+            }
+            if (SOUND_PROFILE_IOS_SOFT.equals(profile)) {
+                if (!playIosSoftSound(true, volume)) {
+                    mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
+                }
+            } else if (SOUND_PROFILE_SYSTEM_DEFAULT.equals(profile)) {
+                mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_SPACEBAR, volume);
+            } else {
+                mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
+            }
+        }, PREVIEW_SPACE_DELAY_MS);
+    }
+
     /**
      * Applies a newly selected sound profile immediately (without requiring IME restart) and
-     * plays a soft sample sound when keypress sound is enabled and ringer mode is normal.
+     * plays a 2-tap preview (1 letter key followed 150ms later by 1 Space key) when keypress sound
+     * is enabled and ringer mode is normal.
      */
     public void onSoundProfileChangedFromSettings(
             final Context context,
@@ -282,14 +324,25 @@ public final class AudioAndHapticFeedbackManager {
             initSoundPoolIfNeeded(mAppContext != null ? mAppContext : context.getApplicationContext());
         }
         if (soundEnabled) {
-            playPreviewSound(context, mActiveSoundProfile, volume);
+            playPreviewSoundInternal(context, mActiveSoundProfile, volume, true);
         }
     }
 
     /**
-     * Plays a single sample keypress sound for the given [profile] and [volume] in Settings UI.
+     * Plays a single sample keypress sound for the given [profile] and [volume] in Settings UI
+     * (e.g. while adjusting the volume slider).
      */
     public void playPreviewSound(final Context context, final String profile, final float volume) {
+        playPreviewSoundInternal(context, profile, volume, false);
+    }
+
+    private void playPreviewSoundInternal(
+            final Context context,
+            final String profile,
+            final float volume,
+            final boolean followWithSpace
+    ) {
+        mPreviewHandler.removeCallbacksAndMessages(null);
         if (context != null && (mAudioManager == null || mAppContext == null)) {
             initInternal(context);
         }
@@ -304,14 +357,22 @@ public final class AudioAndHapticFeedbackManager {
             if (spVol <= 0f) {
                 return;
             }
-            if (!playIosSoftSound(false, volume)) {
+            if (playIosSoftSound(false, volume)) {
+                if (followWithSpace) {
+                    schedulePreviewModifierSound(effectiveProfile, volume);
+                }
+            } else {
                 mPendingPreviewVolume = spVol;
+                mPendingPreviewWithSpace = followWithSpace;
                 if (mSoundPool == null) {
                     mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
                 }
             }
         } else {
             mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
+            if (followWithSpace) {
+                schedulePreviewModifierSound(effectiveProfile, volume);
+            }
         }
     }
 
