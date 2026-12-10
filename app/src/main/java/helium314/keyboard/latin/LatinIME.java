@@ -61,6 +61,7 @@ import helium314.keyboard.latin.suggestions.SuggestionStripView;
 import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor;
 import helium314.keyboard.latin.suggestions.TranslateBarView;
 import helium314.keyboard.latin.touchinputconsumer.GestureConsumer;
+import helium314.keyboard.latin.utils.AiProofreadHelper;
 import helium314.keyboard.latin.utils.ColorUtilKt;
 import helium314.keyboard.latin.utils.GestureDataGatheringKt;
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings;
@@ -121,6 +122,12 @@ public class LatinIME extends InputMethodService implements
     private SuggestionStripView mSuggestionStripView;
     private TranslateBarView mTranslateBarView;
     private boolean mTranslateBarOpen = false;
+    private boolean mAiProofreadInFlight = false;
+    private long mAiProofreadRequestId = 0L;
+    @Nullable private String mAiUndoOriginalText = null;
+    @Nullable private String mAiUndoCorrectedText = null;
+    private final android.os.Handler mAiBannerHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mAiBannerHideRunnable = this::clearAiProofreadBannerAndUndo;
 
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
@@ -746,6 +753,134 @@ public class LatinIME extends InputMethodService implements
         mTranslateBarOpen = false;
     }
 
+    public boolean isAiProofreadInFlight() {
+        return mAiProofreadInFlight;
+    }
+
+    public void triggerAiProofread(final boolean triggeredByDoubleSpace) {
+        final SettingsValues sv = mSettings.getCurrent();
+        if (sv == null || sv.mInputAttributes.mIsPasswordField) {
+            return;
+        }
+        if (mAiProofreadInFlight) {
+            return;
+        }
+        final android.content.SharedPreferences prefs = KtxKt.prefs(this);
+        final String apiKey = AiProofreadHelper.getApiKey(prefs);
+        if (apiKey.isEmpty()) {
+            if (!triggeredByDoubleSpace) {
+                showAiBannerTransient(getString(R.string.ai_proofread_no_api_key), 3500L);
+            }
+            return;
+        }
+
+        // Commit any active composing word cleanly before reading surrounding text
+        mInputLogic.finishComposingForAiProofread(sv);
+
+        final CharSequence before = getTextBeforeCursorForTranslate(AiProofreadHelper.MAX_CONTEXT_CHARS);
+        final String originalSegment = AiProofreadHelper.extractTargetSegment(before, AiProofreadHelper.MAX_CONTEXT_CHARS);
+        final String coreText = originalSegment.trim();
+        if (coreText.isEmpty() || AiProofreadHelper.countWords(coreText) < 2) {
+            return;
+        }
+
+        final int coreStart = originalSegment.indexOf(coreText);
+        final String leadingWs = coreStart > 0 ? originalSegment.substring(0, coreStart) : "";
+        final String trailingWs = (coreStart >= 0 && coreStart + coreText.length() < originalSegment.length())
+                ? originalSegment.substring(coreStart + coreText.length())
+                : "";
+
+        mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
+        mAiUndoOriginalText = null;
+        mAiUndoCorrectedText = null;
+        mAiProofreadInFlight = true;
+        final long requestId = ++mAiProofreadRequestId;
+
+        if (hasSuggestionStripView()) {
+            mSuggestionStripView.showAiProofreadBanner(getString(R.string.ai_proofread_loading), null, null);
+        }
+
+        final String model = AiProofreadHelper.getModel(prefs);
+        AiProofreadHelper.proofreadAsync(coreText, apiKey, model, result -> {
+            if (requestId != mAiProofreadRequestId) {
+                return Unit.INSTANCE;
+            }
+            mAiProofreadInFlight = false;
+            if (result instanceof AiProofreadHelper.AiResult.Error err) {
+                final String errMsg = AiProofreadHelper.formatErrorMessage(this, err);
+                showAiBannerTransient(errMsg, 3500L);
+                return Unit.INSTANCE;
+            }
+            if (result instanceof AiProofreadHelper.AiResult.Success ok) {
+                final String correctedCore = ok.getCorrectedText().trim();
+                if (correctedCore.isEmpty() || correctedCore.equals(coreText)) {
+                    showAiBannerTransient(getString(R.string.ai_proofread_unchanged), 2000L);
+                    return Unit.INSTANCE;
+                }
+                final String finalCorrected = leadingWs + correctedCore + trailingWs;
+                final boolean applied = mInputLogic.replaceTextBeforeCursorAtomically(originalSegment, finalCorrected);
+                if (!applied) {
+                    clearAiProofreadBannerAndUndo();
+                    return Unit.INSTANCE;
+                }
+                mKeyboardSwitcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+                mAiUndoOriginalText = originalSegment;
+                mAiUndoCorrectedText = finalCorrected;
+                if (hasSuggestionStripView()) {
+                    mSuggestionStripView.showAiProofreadBanner(
+                            getString(R.string.ai_proofread_done),
+                            getString(R.string.ai_proofread_undo),
+                            this::undoAiProofread
+                    );
+                    mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
+                    mAiBannerHandler.postDelayed(mAiBannerHideRunnable, 6000L);
+                }
+                if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+                    mTranslateBarView.onUserInputChanged();
+                }
+            }
+            return Unit.INSTANCE;
+        });
+    }
+
+    private void undoAiProofread() {
+        final String orig = mAiUndoOriginalText;
+        final String corr = mAiUndoCorrectedText;
+        clearAiProofreadBannerAndUndo();
+        if (orig != null && corr != null) {
+            mInputLogic.replaceTextBeforeCursorAtomically(corr, orig);
+            mKeyboardSwitcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+            if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+                mTranslateBarView.onUserInputChanged();
+            }
+        }
+    }
+
+    private void showAiBannerTransient(@NonNull final String message, final long durationMs) {
+        mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
+        if (hasSuggestionStripView()) {
+            mSuggestionStripView.showAiProofreadBanner(message, null, null);
+            mAiBannerHandler.postDelayed(mAiBannerHideRunnable, durationMs);
+        } else {
+            mKeyboardSwitcher.showToast(message, true);
+        }
+    }
+
+    private void clearAiProofreadBannerAndUndo() {
+        mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
+        mAiUndoOriginalText = null;
+        mAiUndoCorrectedText = null;
+        if (hasSuggestionStripView()) {
+            mSuggestionStripView.hideAiProofreadBanner();
+        }
+    }
+
+    private void cancelPendingAiProofread() {
+        mAiProofreadRequestId++;
+        mAiProofreadInFlight = false;
+        clearAiProofreadBannerAndUndo();
+    }
+
     @Override
     public void setCandidatesView(final View view) {
         // To ensure that CandidatesView will never be set.
@@ -977,6 +1112,9 @@ public class LatinIME extends InputMethodService implements
                 mTranslateBarView.hide();
             }
         }
+        if (isDifferentTextField || currentSettingsValues.mInputAttributes.mIsPasswordField) {
+            cancelPendingAiProofread();
+        }
 
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
     }
@@ -1013,6 +1151,7 @@ public class LatinIME extends InputMethodService implements
         if (mTranslateBarView != null) {
             mTranslateBarView.cancelPending();
         }
+        cancelPendingAiProofread();
         cleanupInternalStateForFinishInput();
     }
 
@@ -1315,6 +1454,10 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        if (KeyCode.AI_PROOFREAD != event.getKeyCode()
+                && (mAiProofreadInFlight || (hasSuggestionStripView() && mSuggestionStripView.isShowingAiProofreadBanner()))) {
+            cancelPendingAiProofread();
+        }
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
             mRichImm.switchToShortcutIme(this);
         }
@@ -1329,6 +1472,9 @@ public class LatinIME extends InputMethodService implements
 
     public void onTextInput(@Nullable String rawText) {
         if (rawText == null) return;
+        if (mAiProofreadInFlight || (hasSuggestionStripView() && mSuggestionStripView.isShowingAiProofreadBanner())) {
+            cancelPendingAiProofread();
+        }
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),
@@ -1440,6 +1586,9 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(SuggestedWordInfo suggestionInfo) {
+        if (mAiProofreadInFlight || (hasSuggestionStripView() && mSuggestionStripView.isShowingAiProofreadBanner())) {
+            cancelPendingAiProofread();
+        }
         InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);

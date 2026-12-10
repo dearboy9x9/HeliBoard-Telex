@@ -122,14 +122,46 @@ object VietTelexHooks {
         return reopened
     }
 
-    /** Applies auto-restore etc. to the composing word right before it is committed at a boundary. */
+    /** Applies auto-restore and optional offline Telex slip recovery right before commit at a boundary. */
     @JvmStatic
-    fun finishBoundary(wordComposer: WordComposer) {
+    @JvmOverloads
+    fun finishBoundary(
+        wordComposer: WordComposer,
+        connection: RichInputConnection? = null,
+        settingsValues: SettingsValues? = null,
+        allowSlipFix: Boolean = false,
+    ) {
         val vt = wordComposer.vietTelexCombiner ?: return
         if (!wordComposer.isComposingWord || wordComposer.isBatchMode) return
-        vt.commitBoundary()
+        val canSlipFix = allowSlipFix && isEligibleForSlipFix(settingsValues)
+        val isSentenceStart = if (canSlipFix) detectSentenceStart(wordComposer, connection) else true
+        vt.commitBoundary(applySlipFix = canSlipFix, isSentenceStart = isSentenceStart)
         wordComposer.syncVietTelexState(true, false)
         wordComposer.setAutoCorrection(null)
+    }
+
+    private fun isEligibleForSlipFix(settingsValues: SettingsValues?): Boolean {
+        if (settingsValues == null) return true
+        if (settingsValues.mLocale.language != "vi") return false
+        val attrs = settingsValues.mInputAttributes
+        if (attrs.mIsPasswordField || attrs.isTypeNull()) return false
+        if (helium314.keyboard.latin.utils.InputTypeUtils.isUriOrEmailType(attrs.mInputType)) return false
+        return true
+    }
+
+    private fun detectSentenceStart(wordComposer: WordComposer, connection: RichInputConnection?): Boolean {
+        if (connection == null) return true
+        val typedLen = wordComposer.typedWord?.length ?: 0
+        val before = connection.getTextBeforeCursor(typedLen + 8, 0)?.toString() ?: return true
+        val prefix = if (typedLen > 0 && before.length >= typedLen) {
+            before.substring(0, before.length - typedLen)
+        } else {
+            before
+        }
+        val trimmed = prefix.trimEnd(' ', '\t')
+        if (trimmed.isEmpty()) return true
+        val last = trimmed.last()
+        return last == '\n' || last == '\r' || last == '.' || last == '!' || last == '?' || last == ':' || last == '…'
     }
 
     /** A separator was committed; may apply a retroactive English correction to previous words. */

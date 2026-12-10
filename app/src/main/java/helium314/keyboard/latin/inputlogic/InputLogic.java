@@ -61,6 +61,7 @@ import helium314.keyboard.latin.suggestions.Suggest.OnGetSuggestedWordsCallback;
 import helium314.keyboard.latin.suggestions.SuggestedWords;
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo;
 import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor;
+import helium314.keyboard.latin.utils.AiProofreadHelper;
 import helium314.keyboard.latin.utils.AsyncResultHolder;
 import helium314.keyboard.latin.utils.GestureDataGatheringKt;
 import helium314.keyboard.latin.utils.InputTypeUtils;
@@ -297,6 +298,49 @@ public final class InputLogic {
         mConnection.endBatchEdit();
         mSpaceState = SpaceState.NONE;
         mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+    }
+
+    /**
+     * Commits any active composing word cleanly (applying VietTelex boundary rules) before reading
+     * surrounding text for AI proofreading.
+     */
+    public void finishComposingForAiProofread(@NonNull final SettingsValues settingsValues) {
+        if (!mWordComposer.isComposingWord()) return;
+        mConnection.beginBatchEdit();
+        VietTelexHooks.finishBoundary(mWordComposer, mConnection, settingsValues, true);
+        final String typedWord = mWordComposer.getTypedWord();
+        if (!typedWord.isEmpty()) {
+            mConnection.commitText(typedWord, 1);
+        }
+        VietTelexHooks.resetContext(mWordComposer);
+        resetComposingState(true /* alsoResetLastComposedWord */);
+        mConnection.endBatchEdit();
+        mSpaceState = SpaceState.NONE;
+    }
+
+    /**
+     * Replaces [expectedBeforeCursor] right before the cursor with [replacementText] atomically.
+     * Verifies the exact UTF-16 char sequence before deleting so surrogate pairs/emojis remain safe.
+     */
+    public boolean replaceTextBeforeCursorAtomically(@NonNull final String expectedBeforeCursor,
+            @NonNull final String replacementText) {
+        if (expectedBeforeCursor.isEmpty()) return false;
+        mConnection.beginBatchEdit();
+        if (mWordComposer.isComposingWord()) {
+            mConnection.finishComposingText();
+        }
+        VietTelexHooks.resetContext(mWordComposer);
+        resetComposingState(true /* alsoResetLastComposedWord */);
+        final CharSequence before = mConnection.getTextBeforeCursor(expectedBeforeCursor.length(), 0);
+        if (before == null || !before.toString().equals(expectedBeforeCursor)) {
+            mConnection.endBatchEdit();
+            return false;
+        }
+        mConnection.deleteTextBeforeCursor(expectedBeforeCursor.length());
+        mConnection.commitText(replacementText, 1);
+        mConnection.endBatchEdit();
+        mSpaceState = SpaceState.NONE;
+        return true;
     }
 
     /**
@@ -920,7 +964,7 @@ public final class InputLogic {
                 // We need to switch to the shortcut IME. This is handled by LatinIME since the
                 // input logic has no business with IME switching.
             case KeyCode.EMOJI, KeyCode.TOGGLE_ONE_HANDED_MODE, KeyCode.SWITCH_ONE_HANDED_MODE, KeyCode.TOGGLE_FLOATING_WINDOW,
-                 KeyCode.TRANSLATE,
+                 KeyCode.TRANSLATE, KeyCode.AI_PROOFREAD,
                  KeyCode.KEY_REPEAT: // can be configured on main layout using !code/-11000, and we shouldn't crash on this in debug mode
                 break;
             default:
@@ -1196,7 +1240,7 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
-            VietTelexHooks.finishBoundary(mWordComposer);
+            VietTelexHooks.finishBoundary(mWordComposer, mConnection, settingsValues, true);
             if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
@@ -1231,7 +1275,9 @@ public final class InputLogic {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
         }
 
-        if (tryPerformDoubleSpacePeriod(event, inputTransaction)) {
+        if (tryPerformDoubleSpaceAiProofread(event, inputTransaction)) {
+            mSpaceState = SpaceState.NONE;
+        } else if (tryPerformDoubleSpacePeriod(event, inputTransaction)) {
             mSpaceState = SpaceState.DOUBLE;
             inputTransaction.setRequiresUpdateSuggestions();
             StatsUtils.onDoubleSpacePeriod();
@@ -1629,8 +1675,48 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      * @return true if we applied the double-space-to-period transformation, false otherwise.
      */
+    /**
+     * Triggers AI sentence proofreading on double-space within 400ms when enabled, API key is set,
+     * not in a password field, and the current paragraph before cursor contains at least 2 words.
+     * Strips both trigger spaces before invoking AI proofread.
+     */
+    private boolean tryPerformDoubleSpaceAiProofread(final Event event,
+            final InputTransaction inputTransaction) {
+        final SettingsValues sv = inputTransaction.getSettingsValues();
+        if (!sv.mDoubleSpaceAiProofread
+                || sv.mInputAttributes.mIsPasswordField
+                || Constants.CODE_SPACE != event.getCodePoint()) {
+            return false;
+        }
+        if (mDoubleSpacePeriodCountdownStart <= 0
+                || (inputTransaction.getTimestamp() - mDoubleSpacePeriodCountdownStart)
+                > AiProofreadHelper.DOUBLE_SPACE_TIMEOUT_MS) {
+            return false;
+        }
+        if (mLatinIME.isAiProofreadInFlight() || !AiProofreadHelper.hasApiKey(mLatinIME)) {
+            return false;
+        }
+        final CharSequence before = mConnection.getTextBeforeCursor(AiProofreadHelper.MAX_CONTEXT_CHARS + 2, 0);
+        if (before == null || before.length() < 2 || before.charAt(before.length() - 1) != Constants.CODE_SPACE) {
+            return false;
+        }
+        final String withoutTriggerSpace = before.subSequence(0, before.length() - 1).toString();
+        final String segment = AiProofreadHelper.extractTargetSegment(withoutTriggerSpace, AiProofreadHelper.MAX_CONTEXT_CHARS);
+        if (AiProofreadHelper.countWords(segment) < 2) {
+            return false;
+        }
+        cancelDoubleSpacePeriodCountdown();
+        mConnection.deleteTextBeforeCursor(1);
+        mLatinIME.triggerAiProofread(true);
+        return true;
+    }
+
     private boolean tryPerformDoubleSpacePeriod(final Event event,
             final InputTransaction inputTransaction) {
+        // When double-space AI proofread is enabled, it replaces double-space period.
+        if (inputTransaction.getSettingsValues().mDoubleSpaceAiProofread) {
+            return false;
+        }
         // Check the setting, the typed character and the countdown. If any of the conditions is
         // not fulfilled, return false.
         if (!inputTransaction.getSettingsValues().mUseDoubleSpacePeriod

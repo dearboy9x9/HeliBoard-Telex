@@ -145,10 +145,10 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
                         zipStream.closeEntry()
                     }
                     zipStream.putNextEntry(ZipEntry(PREFS_FILE_NAME))
-                    settingsToJsonStream(ctx.prefs().all, zipStream)
+                    settingsToJsonStream(ctx.prefs().all.filterKeys { it != Settings.PREF_AI_API_KEY }, zipStream)
                     zipStream.closeEntry()
                     zipStream.putNextEntry(ZipEntry(PROTECTED_PREFS_FILE_NAME))
-                    settingsToJsonStream(ctx.protectedPrefs().all, zipStream)
+                    settingsToJsonStream(ctx.protectedPrefs().all.filterKeys { it != Settings.PREF_AI_API_KEY }, zipStream)
                     zipStream.closeEntry()
                     zipStream.close()
                 }

@@ -18,4 +18,33 @@
     <string name="translate_close_desc">Close translate bar</string>
     <string name="translate_swap_symbol" translatable="false">⇄</string>
     <string name="translate_close_symbol" translatable="false">✕</string>
+    <string name="ai_proofread" tools:keep="@string/ai_proofread">AI Proofread</string>
+    <string name="settings_screen_ai_proofread">AI Proofread</string>
+    <string name="settings_screen_ai_proofread_summary">Gemini AI spelling &amp; context fix, offline Telex slip fixer</string>
+    <string name="settings_category_ai_proofread">AI Proofread (Gemini)</string>
+    <string name="settings_category_offline_slip_fix">Offline Telex Slip Fix</string>
+    <string name="ai_api_key_title">Gemini API Key</string>
+    <string name="ai_api_key_not_set">Not set • Get a free key at aistudio.google.com/apikey</string>
+    <string name="ai_api_key_guide">Get a free API key at aistudio.google.com/apikey</string>
+    <string name="ai_api_key_clear">Clear</string>
+    <string name="ai_test_connection_title">Test API connection</string>
+    <string name="ai_test_connection_summary">Send a sample sentence to verify your Gemini API key</string>
+    <string name="ai_test_connection_testing">Testing connection…</string>
+    <string name="ai_test_connection_success">✓ Connected! Result: %1$s</string>
+    <string name="ai_model_title">AI Model</string>
+    <string name="ai_model_flash_lite">gemini-3.5-flash-lite (Fastest - Recommended)</string>
+    <string name="ai_model_hydrogen" translatable="false">gemini-4-hydrogen</string>
+    <string name="ai_model_flash" translatable="false">gemini-3.8-flash</string>
+    <string name="ai_double_space_title">Double-space for AI sentence proofread</string>
+    <string name="ai_double_space_summary">Replaces double-space period. Only activates when an API key is set and the sentence has at least 2 words.</string>
+    <string name="ai_proofread_no_api_key">Gemini API key not set (Settings → AI Proofread)</string>
+    <string name="ai_proofread_loading">✨ Proofreading…</string>
+    <string name="ai_proofread_unchanged">✓ Spelling looks good</string>
+    <string name="ai_proofread_done">✨ Fixed</string>
+    <string name="ai_proofread_undo">↩️ Undo</string>
+    <string name="ai_proofread_error_network">No internet connection or timeout</string>
+    <string name="ai_proofread_error_invalid_key">Invalid Gemini API key (400/403)</string>
+    <string name="ai_proofread_error_rate_limit">API quota exceeded (429), try again later</string>
+    <string name="ai_proofread_error_model">Selected AI model not found (404)</string>
+    <string name="ai_proofread_error_unknown">AI proofreading failed</string>
 </resources>

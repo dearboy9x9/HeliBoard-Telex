@@ -155,9 +155,11 @@ class VietTelexCombiner : Combiner {
 
     /**
      * Finalize the current composing word at a word boundary (space, punctuation, enter),
-     * applying auto-restore and updating cross-word English context and reopen state.
+     * applying auto-restore, optional offline Telex slip recovery, and updating cross-word English
+     * context and reopen state.
      */
-    fun commitBoundary(): String {
+    @JvmOverloads
+    fun commitBoundary(applySlipFix: Boolean = false, isSentenceStart: Boolean = true): String {
         val vs = VietTelexSettings.current
         syncSettings(vs)
         boundaryCommittedWord?.let { return it }
@@ -167,8 +169,27 @@ class VietTelexCombiner : Combiner {
             return w
         }
         val autoRestore = vs?.autoRestore ?: true
+        val rawBeforeCommit = if (!engine.isEmpty) engine.rawKeystrokes else null
         val tail = if (!engine.isEmpty) engine.commitText(autoRestore) else ""
-        val result = if (committedPrefix.isEmpty()) tail else committedPrefix.toString() + tail
+        val fixedTail = if (applySlipFix && committedPrefix.isEmpty() && rawBeforeCommit != null
+            && (vs?.telexSlipFix ?: VietTelexSettings.DEFAULT)
+        ) {
+            val fixed = VietTelexSlipFixer.fix(
+                rawKeystrokes = rawBeforeCommit,
+                committedWord = tail,
+                isSentenceStart = isSentenceStart,
+                settings = vs,
+            )
+            if (fixed != null && fixed != tail) {
+                engine.forgetLastCommit()
+                fixed
+            } else {
+                tail
+            }
+        } else {
+            tail
+        }
+        val result = if (committedPrefix.isEmpty()) fixedTail else committedPrefix.toString() + fixedTail
         committedPrefix.setLength(0)
         isResumedLocked = false
         boundaryCommittedWord = result

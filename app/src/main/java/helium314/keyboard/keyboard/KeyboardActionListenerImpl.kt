@@ -110,6 +110,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 latinIME.toggleTranslateBar()
                 return
             }
+            KeyCode.AI_PROOFREAD -> {
+                latinIME.triggerAiProofread(false)
+                return
+            }
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
                 settings.toggleAlwaysIncognitoMode()
                 BackgroundGatheringCache.clear()

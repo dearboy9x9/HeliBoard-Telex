@@ -160,6 +160,7 @@ public class SettingsValues {
     public final boolean mIncognitoModeEnabled;
     public final boolean mLongPressSymbolsForNumpad;
     public final boolean mMathEvalEnabled;
+    public final boolean mDoubleSpaceAiProofread;
 
     // From the input box
     @NonNull
@@ -343,6 +344,8 @@ public class SettingsValues {
         mEmojiKeyFit = prefs.getBoolean(Settings.PREF_EMOJI_KEY_FIT, Defaults.PREF_EMOJI_KEY_FIT);
         mPunctuationSuggestions = Settings.readPunctuationSuggestions(context);
         mMathEvalEnabled = prefs.getBoolean(Settings.PREF_MATH_EVAL_ENABLED, Defaults.PREF_MATH_EVAL_ENABLED);
+        mDoubleSpaceAiProofread = prefs.getBoolean(Settings.PREF_DOUBLE_SPACE_AI_PROOFREAD, Defaults.PREF_DOUBLE_SPACE_AI_PROOFREAD)
+                && !mInputAttributes.mIsPasswordField;
     }
 
     public boolean needsToLookupSuggestions() {

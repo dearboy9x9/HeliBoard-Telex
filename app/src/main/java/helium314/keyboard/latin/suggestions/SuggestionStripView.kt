@@ -117,6 +117,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val pinnedKeys: ViewGroup = findViewById(R.id.pinned_keys)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
+    private val aiProofreadBanner: LinearLayout = findViewById(R.id.ai_proofread_banner)
+    private val aiProofreadStatus: TextView = findViewById(R.id.ai_proofread_status)
+    private val aiProofreadUndoBtn: TextView = findViewById(R.id.ai_proofread_undo_btn)
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
@@ -282,6 +285,53 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     fun dismissMoreSuggestionsPanel() {
         moreSuggestionsView.dismissPopupKeysPanel()
+    }
+
+    fun isShowingAiProofreadBanner(): Boolean = aiProofreadBanner.isVisible
+
+    @JvmOverloads
+    fun showAiProofreadBanner(
+        message: String,
+        undoLabel: String? = null,
+        onUndoClick: Runnable? = null
+    ) {
+        val colors = Settings.getValues()?.mColors
+        if (colors != null) {
+            val stripBg = colors.get(ColorType.STRIP_BACKGROUND) or -0x1000000
+            val textColor = colors.get(ColorType.KEY_TEXT)
+            val pillBgColor = colors.get(ColorType.KEY_BACKGROUND)
+            aiProofreadBanner.setBackgroundColor(stripBg)
+            aiProofreadStatus.setTextColor(textColor)
+            val pillBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 14.dpToPx(resources).toFloat()
+                setColor(pillBgColor)
+                setStroke(1.dpToPx(resources), (textColor and 0x00FFFFFF) or 0x33000000)
+            }
+            aiProofreadUndoBtn.background = pillBg
+            aiProofreadUndoBtn.setTextColor(textColor)
+        }
+        aiProofreadStatus.text = message
+        if (!undoLabel.isNullOrEmpty() && onUndoClick != null) {
+            aiProofreadUndoBtn.text = undoLabel
+            aiProofreadUndoBtn.isVisible = true
+            aiProofreadUndoBtn.setOnClickListener {
+                AudioAndHapticFeedbackManager.getInstance()
+                    .performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
+                onUndoClick.run()
+            }
+        } else {
+            aiProofreadUndoBtn.isVisible = false
+            aiProofreadUndoBtn.setOnClickListener(null)
+        }
+        aiProofreadBanner.isVisible = true
+        aiProofreadBanner.bringToFront()
+    }
+
+    fun hideAiProofreadBanner() {
+        aiProofreadBanner.isVisible = false
+        aiProofreadUndoBtn.isVisible = false
+        aiProofreadUndoBtn.setOnClickListener(null)
     }
 
     // overrides: necessarily public, but not used from outside

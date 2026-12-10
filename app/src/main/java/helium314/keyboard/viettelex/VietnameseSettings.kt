@@ -34,6 +34,11 @@ fun createVietnameseSettings(context: Context) = listOf(
     ) {
         SwitchPreference(it, VietTelexSettings.DEFAULT)
     },
+    Setting(context, VietTelexSettings.PREF_VIET_TELEX_SLIP_FIX,
+        R.string.vn_telex_slip_fix_title, R.string.vn_telex_slip_fix_summary
+    ) {
+        SwitchPreference(it, VietTelexSettings.DEFAULT)
+    },
     Setting(context, VietTelexSettings.PREF_AUTO_RESTORE,
         R.string.vn_auto_restore_title, R.string.vn_auto_restore_summary
     ) {
