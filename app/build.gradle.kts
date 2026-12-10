@@ -9,17 +9,37 @@ plugins {
 android {
     compileSdk = 37
 
+    val versionCodeOffset = providers.gradleProperty("versionCodeOffset")
+        .orNull?.toIntOrNull() ?: 0
+    val customVersionName = providers.gradleProperty("customVersionName")
+        .orNull?.takeIf { it.isNotBlank() }
+
+    val keystoreFilePath = providers.environmentVariable("KEYSTORE_FILE")
+        .orNull?.takeIf { it.isNotBlank() }
+    val releaseKeystoreFile = keystoreFilePath?.let { file(it) }?.takeIf { it.isFile }
+
     defaultConfig {
         applicationId = "com.kien.ioskeyboard"
         minSdk = 21
         targetSdk = 37
-        versionCode = 4300
-        versionName = "4.3-beta1"
+        versionCode = 4300 + versionCodeOffset
+        versionName = customVersionName ?: "4.3-beta1"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("arm64-v8a"))
         }
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseKeystoreFile != null) {
+                storeFile = releaseKeystoreFile
+                storePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("KEY_PASSWORD").orNull
+            }
+        }
     }
 
     buildTypes {
@@ -28,6 +48,9 @@ android {
             isShrinkResources = false
             isDebuggable = false
             isJniDebuggable = false
+            if (releaseKeystoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         create("nouserlib") { // same as release, but does not allow the user to provide a library
             isMinifyEnabled = true

@@ -12,6 +12,16 @@
 # Keep exp4j math evaluator classes intact under R8
 -keep class net.objecthunter.exp4j.** { *; }
 
+# Keep iOS Key VN feature classes intact under R8 release minification
+-keep class helium314.keyboard.latin.utils.MathEvaluator { *; }
+-keep class helium314.keyboard.latin.utils.TranslateHelper { *; }
+-keep class helium314.keyboard.latin.utils.TranslateHelper$* { *; }
+-keep class helium314.keyboard.latin.utils.AiProofreadHelper { *; }
+-keep class helium314.keyboard.latin.utils.AiProofreadHelper$* { *; }
+-keep class helium314.keyboard.viettelex.VietTelexCombiner { *; }
+-keep class helium314.keyboard.viettelex.VietTelexCombiner$* { *; }
+-keep class helium314.keyboard.viettelex.VietTelexSlipFixer { *; }
+
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
