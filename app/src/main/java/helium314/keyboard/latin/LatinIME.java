@@ -631,6 +631,7 @@ public class LatinIME extends InputMethodService implements
         mSettings.onDestroy();
         mReceiver.unregisterAll(this);
         mStatsUtilsManager.onDestroy(this /* context */);
+        AudioAndHapticFeedbackManager.getInstance().onDestroy();
         super.onDestroy();
         mHandler.removeCallbacksAndMessages(null);
         deallocateMemory();

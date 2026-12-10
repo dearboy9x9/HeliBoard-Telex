@@ -40,4 +40,8 @@
     <string name="ai_proofread_error_rate_limit">Quá hạn mức API (429), vui lòng thử lại sau</string>
     <string name="ai_proofread_error_model">Model AI không tồn tại (404)</string>
     <string name="ai_proofread_error_unknown">Không thể sửa chính tả lúc này</string>
+    <string name="keypress_sound_profile_title">Kiểu âm thanh gõ phím</string>
+    <string name="keypress_sound_profile_ios_soft">iOS Trầm ấm (Khuyên dùng)</string>
+    <string name="keypress_sound_profile_unified_standard">Êm đồng bộ theo phím chữ</string>
+    <string name="keypress_sound_profile_system_default">Mặc định hệ thống</string>
 </resources>

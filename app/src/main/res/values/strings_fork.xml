@@ -47,4 +47,8 @@
     <string name="ai_proofread_error_rate_limit">API quota exceeded (429), try again later</string>
     <string name="ai_proofread_error_model">Selected AI model not found (404)</string>
     <string name="ai_proofread_error_unknown">AI proofreading failed</string>
+    <string name="keypress_sound_profile_title">Keypress sound style</string>
+    <string name="keypress_sound_profile_ios_soft">iOS Soft (Recommended)</string>
+    <string name="keypress_sound_profile_unified_standard">Soft unified (system standard)</string>
+    <string name="keypress_sound_profile_system_default">System default</string>
 </resources>

@@ -2,7 +2,6 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
-import android.media.AudioManager
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -59,6 +58,7 @@ fun PreferencesScreen(
         if (prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON))
             Settings.PREF_VIBRATE_IN_DND_MODE else null,
         Settings.PREF_SOUND_ON,
+        Settings.PREF_KEYPRESS_SOUND_PROFILE,
         if (prefs.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON))
             Settings.PREF_KEYPRESS_SOUND_VOLUME else null,
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
@@ -128,6 +128,23 @@ fun createPreferencesSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_SOUND_ON, R.string.sound_on_keypress) {
         SwitchPreference(it, Defaults.PREF_SOUND_ON)
+    },
+    Setting(context, Settings.PREF_KEYPRESS_SOUND_PROFILE, R.string.keypress_sound_profile_title) { setting ->
+        val ctx = LocalContext.current
+        ListPreference(
+            setting = setting,
+            items = listOf(
+                stringResource(R.string.keypress_sound_profile_ios_soft) to AudioAndHapticFeedbackManager.SOUND_PROFILE_IOS_SOFT,
+                stringResource(R.string.keypress_sound_profile_unified_standard) to AudioAndHapticFeedbackManager.SOUND_PROFILE_UNIFIED_STANDARD,
+                stringResource(R.string.keypress_sound_profile_system_default) to AudioAndHapticFeedbackManager.SOUND_PROFILE_SYSTEM_DEFAULT,
+            ),
+            default = Defaults.PREF_KEYPRESS_SOUND_PROFILE
+        ) { newProfile ->
+            val sp = ctx.prefs()
+            val soundOn = sp.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON)
+            val vol = sp.getFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, Defaults.PREF_KEYPRESS_SOUND_VOLUME)
+            AudioAndHapticFeedbackManager.getInstance().onSoundProfileChangedFromSettings(ctx, newProfile, soundOn, vol)
+        }
     },
     Setting(context, Settings.PREF_SHOW_EMOJI_DESCRIPTIONS, R.string.show_emoji_descriptions) {
         SwitchPreferenceWithEmojiDictWarning(it, Defaults.PREF_SHOW_EMOJI_DESCRIPTIONS)
@@ -227,7 +244,7 @@ fun createPreferencesSettings(context: Context) = listOf(
         )
     },
     Setting(context, Settings.PREF_KEYPRESS_SOUND_VOLUME, R.string.prefs_keypress_sound_volume_settings) { setting ->
-        val audioManager = LocalContext.current.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val ctx = LocalContext.current
         SliderPreference(
             name = setting.title,
             key = setting.key,
@@ -237,7 +254,12 @@ fun createPreferencesSettings(context: Context) = listOf(
                 else (it * 100).toInt().toString()
             },
             range = -0.01f..1f,
-            onValueChanged = { it?.let { audioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, it) } }
+            onValueChanged = { vol ->
+                vol?.let {
+                    val profile = ctx.prefs().getString(Settings.PREF_KEYPRESS_SOUND_PROFILE, Defaults.PREF_KEYPRESS_SOUND_PROFILE)
+                    AudioAndHapticFeedbackManager.getInstance().playPreviewSound(ctx, profile, it)
+                }
+            }
         )
     },
 )
