@@ -13,6 +13,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
+import helium314.keyboard.latin.utils.prefs
 import java.util.Locale
 
 /**
@@ -50,6 +51,8 @@ object VietTelexHooks {
     /** [beforeCodeInput] result: reset the entire input state, keeping the composing word in the text. */
     const val ACTION_RESET = 3
 
+    data class SlipUndoResult(val undone: Boolean, val newlyLearnedWord: String?)
+
     /**
      * Runs at the start of InputLogic.onCodeInput (inside the batch edit). Finishes a word picked
      * from the suggestion strip when typing continues after it, and re-seeds the word before the
@@ -62,6 +65,9 @@ object VietTelexHooks {
         settingsValues: SettingsValues, event: Event
     ): Int {
         if (!wordComposer.hasVietTelexCombiner()) return ACTION_NONE
+        if (event.keyCode != helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.DELETE) {
+            wordComposer.vietTelexCombiner?.pendingSlipUndo = null
+        }
         if (SpaceState.PHANTOM == spaceState && wordComposer.isComposingWord
             && !event.isFunctionalKeyEvent && event.codePoint >= 0
             && !settingsValues.isWordSeparator(event.codePoint)
@@ -138,6 +144,68 @@ object VietTelexHooks {
         vt.commitBoundary(applySlipFix = canSlipFix, isSentenceStart = isSentenceStart)
         wordComposer.syncVietTelexState(true, false)
         wordComposer.setAutoCorrection(null)
+    }
+
+    /**
+     * Promotes the just-applied slip fix into a one-shot pending undo state when committed by Space.
+     * Any other separator clears the pending undo state.
+     */
+    @JvmStatic
+    fun recordSlipFixAfterSeparator(wordComposer: WordComposer, codePoint: Int) {
+        val vt = wordComposer.vietTelexCombiner ?: return
+        val record = vt.lastSlipFix
+        vt.lastSlipFix = null
+        if (record != null && codePoint == helium314.keyboard.latin.common.Constants.CODE_SPACE) {
+            vt.pendingSlipUndo = VietTelexCombiner.PendingSlipUndo(
+                originalWord = record.originalWord,
+                fixedWord = record.fixedWord,
+                separator = " ",
+            )
+        } else {
+            vt.pendingSlipUndo = null
+        }
+    }
+
+    /** Clears any pending 1-backspace slip undo state. */
+    @JvmStatic
+    fun clearPendingSlipUndo(wordComposer: WordComposer) {
+        val vt = wordComposer.vietTelexCombiner ?: return
+        vt.pendingSlipUndo = null
+        vt.lastSlipFix = null
+    }
+
+    /**
+     * iOS-style 1-Backspace instant undo for the most recent offline slip fix.
+     *
+     * When the cursor is immediately after `fixedWord + " "`, deletes that span and restores
+     * `originalWord`, clears the pending undo state (so a 2nd Backspace deletes characters normally),
+     * and records the undo towards the personal self-learning whitelist (threshold >= 2).
+     */
+    @JvmStatic
+    fun tryUndoSlipFixOnBackspace(
+        wordComposer: WordComposer,
+        connection: RichInputConnection,
+        context: Context,
+    ): SlipUndoResult? {
+        val vt = wordComposer.vietTelexCombiner ?: return null
+        val pending = vt.pendingSlipUndo ?: return null
+        vt.pendingSlipUndo = null
+        vt.lastSlipFix = null
+        if (connection.hasSelection()) return null
+        val expected = pending.fixedWord + pending.separator
+        val before = connection.getTextBeforeCursor(expected.length, 0)?.toString() ?: return null
+        if (before != expected) return null
+
+        connection.deleteTextBeforeCursor(expected.length)
+        connection.commitText(pending.originalWord, 1)
+        val newlyLearned = VietTelexSettings.recordSlipUndo(
+            context.prefs(),
+            pending.originalWord,
+        )
+        return SlipUndoResult(
+            undone = true,
+            newlyLearnedWord = if (newlyLearned) pending.originalWord else null,
+        )
     }
 
     private fun isEligibleForSlipFix(settingsValues: SettingsValues?): Boolean {

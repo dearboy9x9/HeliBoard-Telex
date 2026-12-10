@@ -17,12 +17,17 @@ import java.util.ArrayList
  * Vietnamese Telex combiner powered by [TelexEngine] from VietTelex.
  */
 class VietTelexCombiner : Combiner {
+    data class SlipFixRecord(val originalWord: String, val fixedWord: String)
+    data class PendingSlipUndo(val originalWord: String, val fixedWord: String, val separator: String)
+
     val engine = TelexEngine()
     private val committedPrefix = StringBuilder()
     private var pendingSeedWord: String? = null
     private var boundaryCommittedWord: String? = null
     private var isResumedLocked = false
     var cursorAtWordEnd = true
+    var lastSlipFix: SlipFixRecord? = null
+    var pendingSlipUndo: PendingSlipUndo? = null
 
     fun syncSettings(vs: VietTelexSettings.Values? = VietTelexSettings.current) {
         if (vs == null) return
@@ -106,6 +111,8 @@ class VietTelexCombiner : Combiner {
         }
 
         boundaryCommittedWord = null
+        pendingSlipUndo = null
+        lastSlipFix = null
 
         if (isResumedLocked) {
             committedPrefix.appendCodePoint(codePoint)
@@ -166,11 +173,13 @@ class VietTelexCombiner : Combiner {
         pendingSeedWord?.let { w ->
             pendingSeedWord = null
             boundaryCommittedWord = w
+            lastSlipFix = null
             return w
         }
         val autoRestore = vs?.autoRestore ?: true
         val rawBeforeCommit = if (!engine.isEmpty) engine.rawKeystrokes else null
         val tail = if (!engine.isEmpty) engine.commitText(autoRestore) else ""
+        lastSlipFix = null
         val fixedTail = if (applySlipFix && committedPrefix.isEmpty() && rawBeforeCommit != null
             && (vs?.telexSlipFix ?: VietTelexSettings.DEFAULT)
         ) {
@@ -182,6 +191,7 @@ class VietTelexCombiner : Combiner {
             )
             if (fixed != null && fixed != tail) {
                 engine.forgetLastCommit()
+                lastSlipFix = SlipFixRecord(originalWord = tail, fixedWord = fixed)
                 fixed
             } else {
                 tail
@@ -310,6 +320,8 @@ class VietTelexCombiner : Combiner {
         boundaryCommittedWord = null
         isResumedLocked = false
         cursorAtWordEnd = true
+        lastSlipFix = null
+        pendingSlipUndo = null
     }
 
     companion object {

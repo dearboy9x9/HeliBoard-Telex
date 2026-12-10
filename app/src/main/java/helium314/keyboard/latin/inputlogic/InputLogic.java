@@ -238,6 +238,7 @@ public final class InputLogic {
      * @return the complete transaction object
      */
     public InputTransaction onTextInput(SettingsValues settingsValues, Event event, CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
+        VietTelexHooks.clearPendingSlipUndo(mWordComposer);
         String rawText = event.getTextToCommit().toString();
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
@@ -355,6 +356,7 @@ public final class InputLogic {
     // interface
     public InputTransaction onPickSuggestionManually(SettingsValues settingsValues, SuggestedWordInfo suggestionInfo,
             CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
+        VietTelexHooks.clearPendingSlipUndo(mWordComposer);
         if (isInlineEmojiSearchAction()) {
             deleteTextReplacedByEmoji();
         }
@@ -1352,6 +1354,7 @@ public final class InputLogic {
         }
 
         VietTelexHooks.noteBoundaryCharacter(mWordComposer, codePoint, mConnection);
+        VietTelexHooks.recordSlipFixAfterSeparator(mWordComposer, codePoint);
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }
@@ -1418,6 +1421,20 @@ public final class InputLogic {
             updateInlineEmojiSearch();
             inputTransaction.setRequiresUpdateSuggestions();
             return;
+        }
+        if (!deleteWord && !event.isKeyRepeat() && !mConnection.hasSelection()) {
+            final VietTelexHooks.SlipUndoResult slipUndo =
+                    VietTelexHooks.tryUndoSlipFixOnBackspace(mWordComposer, mConnection, mLatinIME);
+            if (slipUndo != null && slipUndo.getUndone()) {
+                mLastComposedWord.deactivate();
+                final String learned = slipUndo.getNewlyLearnedWord();
+                if (learned != null) {
+                    mLatinIME.showTransientStripMessage(
+                            mLatinIME.getString(helium314.keyboard.latin.R.string.vn_slip_learned_ignore, learned), 2000L);
+                }
+                inputTransaction.setRequiresUpdateSuggestions();
+                return;
+            }
         }
         if (mLastComposedWord.canRevertCommit() && sv.mBackspaceRevertsAutocorrect) {
             String lastComposedWord = mLastComposedWord.mTypedWord;
@@ -1693,7 +1710,7 @@ public final class InputLogic {
                 > AiProofreadHelper.DOUBLE_SPACE_TIMEOUT_MS) {
             return false;
         }
-        if (mLatinIME.isAiProofreadInFlight() || !AiProofreadHelper.hasApiKey(mLatinIME)) {
+        if (mLatinIME.isAiProofreadInFlight()) {
             return false;
         }
         final CharSequence before = mConnection.getTextBeforeCursor(AiProofreadHelper.MAX_CONTEXT_CHARS + 2, 0);

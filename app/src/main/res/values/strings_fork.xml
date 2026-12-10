@@ -36,11 +36,15 @@
     <string name="ai_model_hydrogen" translatable="false">gemini-4-hydrogen</string>
     <string name="ai_model_flash" translatable="false">gemini-3.8-flash</string>
     <string name="ai_double_space_title">Double-space for AI sentence proofread</string>
-    <string name="ai_double_space_summary">Replaces double-space period. Only activates when an API key is set and the sentence has at least 2 words.</string>
+    <string name="ai_double_space_summary">Replaces double-space period. Uses Gemini AI when online with an API key, or falls back to fast offline proofreading when offline or without a key (requires at least 2 words).</string>
     <string name="ai_proofread_no_api_key">Gemini API key not set (Settings → AI Proofread)</string>
     <string name="ai_proofread_loading">✨ Proofreading…</string>
     <string name="ai_proofread_unchanged">✓ Spelling looks good</string>
     <string name="ai_proofread_done">✨ Fixed</string>
+    <string name="ai_proofread_offline_done">⚡ Quick-fixed (Offline)</string>
+    <string name="ai_proofread_offline_done_with_error">⚡ Offline fix • %1$s</string>
+    <string name="ai_proofread_offline_unchanged">✓ Checked (Offline)</string>
+    <string name="ai_proofread_offline_unchanged_no_key">✓ Checked (Offline) • Add Gemini Key for deep AI</string>
     <string name="ai_proofread_undo">↩️ Undo</string>
     <string name="ai_proofread_error_network">No internet connection or timeout</string>
     <string name="ai_proofread_error_invalid_key">Invalid Gemini API key (400/403)</string>

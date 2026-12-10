@@ -766,14 +766,6 @@ public class LatinIME extends InputMethodService implements
         if (mAiProofreadInFlight) {
             return;
         }
-        final android.content.SharedPreferences prefs = KtxKt.prefs(this);
-        final String apiKey = AiProofreadHelper.getApiKey(prefs);
-        if (apiKey.isEmpty()) {
-            if (!triggeredByDoubleSpace) {
-                showAiBannerTransient(getString(R.string.ai_proofread_no_api_key), 3500L);
-            }
-            return;
-        }
 
         // Commit any active composing word cleanly before reading surrounding text
         mInputLogic.finishComposingForAiProofread(sv);
@@ -790,6 +782,17 @@ public class LatinIME extends InputMethodService implements
         final String trailingWs = (coreStart >= 0 && coreStart + coreText.length() < originalSegment.length())
                 ? originalSegment.substring(coreStart + coreText.length())
                 : "";
+
+        final android.content.SharedPreferences prefs = KtxKt.prefs(this);
+        final String apiKey = AiProofreadHelper.getApiKey(prefs);
+        if (apiKey.isEmpty()) {
+            applyOfflineProofreadFallback(
+                    originalSegment, coreText, leadingWs, trailingWs,
+                    new AiProofreadHelper.AiResult.Error(AiProofreadHelper.ErrorType.NO_API_KEY, 0, ""),
+                    triggeredByDoubleSpace
+            );
+            return;
+        }
 
         mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
         mAiUndoOriginalText = null;
@@ -808,8 +811,8 @@ public class LatinIME extends InputMethodService implements
             }
             mAiProofreadInFlight = false;
             if (result instanceof AiProofreadHelper.AiResult.Error err) {
-                final String errMsg = AiProofreadHelper.formatErrorMessage(this, err);
-                showAiBannerTransient(errMsg, 3500L);
+                applyOfflineProofreadFallback(
+                        originalSegment, coreText, leadingWs, trailingWs, err, triggeredByDoubleSpace);
                 return Unit.INSTANCE;
             }
             if (result instanceof AiProofreadHelper.AiResult.Success ok) {
@@ -818,30 +821,77 @@ public class LatinIME extends InputMethodService implements
                     showAiBannerTransient(getString(R.string.ai_proofread_unchanged), 2000L);
                     return Unit.INSTANCE;
                 }
-                final String finalCorrected = leadingWs + correctedCore + trailingWs;
-                final boolean applied = mInputLogic.replaceTextBeforeCursorAtomically(originalSegment, finalCorrected);
-                if (!applied) {
-                    clearAiProofreadBannerAndUndo();
-                    return Unit.INSTANCE;
-                }
-                mKeyboardSwitcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
-                mAiUndoOriginalText = originalSegment;
-                mAiUndoCorrectedText = finalCorrected;
-                if (hasSuggestionStripView()) {
-                    mSuggestionStripView.showAiProofreadBanner(
-                            getString(R.string.ai_proofread_done),
-                            getString(R.string.ai_proofread_undo),
-                            this::undoAiProofread
-                    );
-                    mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
-                    mAiBannerHandler.postDelayed(mAiBannerHideRunnable, 6000L);
-                }
-                if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
-                    mTranslateBarView.onUserInputChanged();
-                }
+                applyProofreadReplacement(
+                        originalSegment,
+                        leadingWs + correctedCore + trailingWs,
+                        getString(R.string.ai_proofread_done)
+                );
             }
             return Unit.INSTANCE;
         });
+    }
+
+    private void applyOfflineProofreadFallback(
+            @NonNull final String originalSegment,
+            @NonNull final String coreText,
+            @NonNull final String leadingWs,
+            @NonNull final String trailingWs,
+            @NonNull final AiProofreadHelper.AiResult.Error error,
+            final boolean triggeredByDoubleSpace
+    ) {
+        final String offlineCore = AiProofreadHelper.proofreadSentenceOffline(coreText).trim();
+        final boolean changed = !offlineCore.isEmpty() && !offlineCore.equals(coreText);
+        final AiProofreadHelper.ErrorType errType = error.getType();
+        final boolean isApiKeyOrQuotaIssue = errType == AiProofreadHelper.ErrorType.INVALID_API_KEY
+                || errType == AiProofreadHelper.ErrorType.RATE_LIMITED
+                || errType == AiProofreadHelper.ErrorType.MODEL_NOT_FOUND;
+
+        if (changed) {
+            final String bannerText = isApiKeyOrQuotaIssue
+                    ? getString(R.string.ai_proofread_offline_done_with_error,
+                            AiProofreadHelper.formatErrorMessage(this, error))
+                    : getString(R.string.ai_proofread_offline_done);
+            applyProofreadReplacement(originalSegment, leadingWs + offlineCore + trailingWs, bannerText);
+            return;
+        }
+
+        if (isApiKeyOrQuotaIssue) {
+            showAiBannerTransient(AiProofreadHelper.formatErrorMessage(this, error), 3500L);
+        } else if (errType == AiProofreadHelper.ErrorType.NO_API_KEY) {
+            final String msg = triggeredByDoubleSpace
+                    ? getString(R.string.ai_proofread_offline_unchanged)
+                    : getString(R.string.ai_proofread_offline_unchanged_no_key);
+            showAiBannerTransient(msg, triggeredByDoubleSpace ? 2000L : 2800L);
+        } else {
+            showAiBannerTransient(getString(R.string.ai_proofread_offline_unchanged), 2000L);
+        }
+    }
+
+    private void applyProofreadReplacement(
+            @NonNull final String originalSegment,
+            @NonNull final String finalCorrected,
+            @NonNull final String doneBannerText
+    ) {
+        final boolean applied = mInputLogic.replaceTextBeforeCursorAtomically(originalSegment, finalCorrected);
+        if (!applied) {
+            clearAiProofreadBannerAndUndo();
+            return;
+        }
+        mKeyboardSwitcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        mAiUndoOriginalText = originalSegment;
+        mAiUndoCorrectedText = finalCorrected;
+        if (hasSuggestionStripView()) {
+            mSuggestionStripView.showAiProofreadBanner(
+                    doneBannerText,
+                    getString(R.string.ai_proofread_undo),
+                    this::undoAiProofread
+            );
+            mAiBannerHandler.removeCallbacks(mAiBannerHideRunnable);
+            mAiBannerHandler.postDelayed(mAiBannerHideRunnable, 6000L);
+        }
+        if (mTranslateBarView != null && mTranslateBarView.isTranslateVisible()) {
+            mTranslateBarView.onUserInputChanged();
+        }
     }
 
     private void undoAiProofread() {
@@ -855,6 +905,10 @@ public class LatinIME extends InputMethodService implements
                 mTranslateBarView.onUserInputChanged();
             }
         }
+    }
+
+    public void showTransientStripMessage(@NonNull final String message, final long durationMs) {
+        showAiBannerTransient(message, durationMs);
     }
 
     private void showAiBannerTransient(@NonNull final String message, final long durationMs) {

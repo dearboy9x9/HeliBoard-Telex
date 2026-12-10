@@ -78,7 +78,7 @@ object AiProofreadHelper {
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "ioskey-ai-proofread").apply { isDaemon = true }
     }
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     @JvmStatic
     fun getApiKey(prefs: SharedPreferences): String =
@@ -244,6 +244,22 @@ object AiProofreadHelper {
         }
         return count
     }
+
+    /**
+     * Offline hybrid fallback proofreader powered by the 4-tier [VietTelexSlipFixer].
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun proofreadSentenceOffline(
+        text: String,
+        settings: helium314.keyboard.viettelex.VietTelexSettings.Values? =
+            helium314.keyboard.viettelex.VietTelexSettings.current,
+        ignoredWords: Set<String> = helium314.keyboard.viettelex.VietTelexSettings.ignoredWords,
+    ): String = helium314.keyboard.viettelex.VietTelexSlipFixer.proofreadSentenceOffline(
+        text = text,
+        settings = settings,
+        ignoredWords = ignoredWords,
+    )
 
     /**
      * Runs AI proofreading asynchronously on a background thread and delivers [AiResult] on Main Thread.

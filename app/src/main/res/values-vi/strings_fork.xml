@@ -29,11 +29,15 @@
     <string name="ai_model_title">Model AI</string>
     <string name="ai_model_flash_lite">gemini-3.5-flash-lite (Nhanh nhất - Khuyên dùng)</string>
     <string name="ai_double_space_title">Bấm Space 2 lần để AI sửa cả câu</string>
-    <string name="ai_double_space_summary">Khi bật sẽ thay thế tính năng chèn dấu chấm bằng 2 lần Space. Chỉ kích hoạt khi đã nhập API Key và câu có ít nhất 2 từ.</string>
+    <string name="ai_double_space_summary">Khi bật sẽ thay thế chèn dấu chấm bằng 2 lần Space. Dùng Gemini AI khi có mạng &amp; API Key, tự động chuyển sang sửa nhanh ngoại tuyến khi mất mạng hoặc chưa nhập Key (câu từ 2 từ trở lên).</string>
     <string name="ai_proofread_no_api_key">Chưa nhập Gemini API Key (vào Cài đặt → AI Sửa chính tả)</string>
     <string name="ai_proofread_loading">✨ Đang sửa chính tả…</string>
     <string name="ai_proofread_unchanged">✓ Chính tả đã chuẩn</string>
     <string name="ai_proofread_done">✨ Đã sửa</string>
+    <string name="ai_proofread_offline_done">⚡ Đã sửa nhanh (Ngoại tuyến)</string>
+    <string name="ai_proofread_offline_done_with_error">⚡ Đã sửa nhanh (Ngoại tuyến) • %1$s</string>
+    <string name="ai_proofread_offline_unchanged">✓ Đã kiểm tra (Ngoại tuyến)</string>
+    <string name="ai_proofread_offline_unchanged_no_key">✓ Đã kiểm tra (Ngoại tuyến) • Nhập Gemini Key để sửa sâu</string>
     <string name="ai_proofread_undo">↩️ Hoàn tác</string>
     <string name="ai_proofread_error_network">Không có kết nối mạng hoặc hết thời gian chờ</string>
     <string name="ai_proofread_error_invalid_key">Sai Gemini API Key hoặc không có quyền (400/403)</string>

@@ -234,7 +234,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
                  PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG, PREF_SELECTED_SUBTYPE,
                  PREF_AI_API_KEY, PREF_AI_MODEL -> false;
             default -> !key.startsWith(PREF_SAVED_APP_SUBTYPE_PREFIX) && !key.startsWith("floating_pos")
-                    && !key.startsWith("translate_");
+                    && !key.startsWith("translate_") && !key.startsWith("vn_slip_");
         };
     }
 

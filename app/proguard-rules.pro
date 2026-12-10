@@ -21,6 +21,8 @@
 -keep class helium314.keyboard.viettelex.VietTelexCombiner { *; }
 -keep class helium314.keyboard.viettelex.VietTelexCombiner$* { *; }
 -keep class helium314.keyboard.viettelex.VietTelexSlipFixer { *; }
+-keep class helium314.keyboard.viettelex.VietTelexSlipFixer$* { *; }
+-keep class helium314.keyboard.viettelex.VietCommonSyllables { *; }
 
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable

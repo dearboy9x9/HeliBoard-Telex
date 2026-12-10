@@ -12,7 +12,13 @@
     <string name="vn_auto_fix_adjacent_title">Gợi ý sửa lỗi chạm trượt</string>
     <string name="vn_auto_fix_adjacent_summary">Đề xuất từ đúng trên thanh gợi ý khi bấm nhầm phím kề cạnh</string>
     <string name="vn_telex_slip_fix_title">Tự sửa trượt phím Telex</string>
-    <string name="vn_telex_slip_fix_summary">Tự động vá lỗi trượt phím Telex ngoại tuyến khi bấm Space hoặc dấu câu (vd: vieetws → viết, tuej → tự)</string>
+    <string name="vn_telex_slip_fix_summary">Tự động vá lỗi trượt phím 4 tầng ngoại tuyến khi bấm Space/dấu câu (vd: kôhng → không, vieetws → viết, tuej → tự)</string>
+    <string name="vn_slip_ignored_words_title">Từ đã học không tự sửa</string>
+    <string name="vn_slip_ignored_words_empty">Chưa có từ nào (bấm Backspace hoàn tác 1 từ 2 lần để tự động lưu)</string>
+    <string name="vn_slip_ignored_words_count">Đang lưu %1$d từ • Chạm để quản lý</string>
+    <string name="vn_slip_ignored_words_dialog_hint">Chạm vào từng từ để xóa khỏi danh sách bỏ qua nếu muốn bật lại tự sửa cho từ đó.</string>
+    <string name="vn_slip_ignored_words_clear_all">Xóa tất cả</string>
+    <string name="vn_slip_learned_ignore">✓ Đã nhớ không sửa: %1$s</string>
     <string name="vn_auto_restore_title">Tự khôi phục từ Tiếng Anh</string>
     <string name="vn_auto_restore_summary">Tự động trả về chuỗi phím gốc cho từ tiếng Anh hoặc âm tiết không hợp lệ khi kết thúc từ</string>
     <string name="vn_live_spell_check_title">Kiểm tra chính tả khi gõ</string>

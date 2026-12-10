@@ -12,7 +12,13 @@
     <string name="vn_auto_fix_adjacent_title">Adjacent key suggestion</string>
     <string name="vn_auto_fix_adjacent_summary">Suggest correct words on the suggestion bar when adjacent keys are mistyped</string>
     <string name="vn_telex_slip_fix_title">Auto-fix Telex key slips</string>
-    <string name="vn_telex_slip_fix_summary">Offline recovery for adjacent-key Telex slips on space or punctuation (e.g. vieetws → viết, tuej → tự)</string>
+    <string name="vn_telex_slip_fix_summary">Offline 4-tier recovery for Telex slips on space or punctuation (e.g. kôhng → không, vieetws → viết, tuej → tự)</string>
+    <string name="vn_slip_ignored_words_title">Learned ignore words</string>
+    <string name="vn_slip_ignored_words_empty">No words learned yet (undo a slip fix twice with Backspace to auto-learn)</string>
+    <string name="vn_slip_ignored_words_count">%1$d word(s) saved • Tap to manage</string>
+    <string name="vn_slip_ignored_words_dialog_hint">Tap a word to remove it from the ignore list so auto-fix can apply to it again.</string>
+    <string name="vn_slip_ignored_words_clear_all">Clear all</string>
+    <string name="vn_slip_learned_ignore">✓ Learned to skip: %1$s</string>
     <string name="vn_auto_restore_title">Auto-restore English words</string>
     <string name="vn_auto_restore_summary">Automatically revert to original keystrokes for English words or invalid syllables upon word completion</string>
     <string name="vn_live_spell_check_title">Live spell check</string>

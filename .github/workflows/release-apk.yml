@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Phiên bản phát hành (VD: 1.1.0)'
+        description: 'Phiên bản phát hành (VD: 1.3.0)'
         required: true
-        default: '1.1.0'
+        default: '1.3.0'
         type: string
       release_notes:
-        description: 'Ghi chú phát hành (Release Notes)'
+        description: 'Ghi chú thay đổi mới nhất của bản phát hành'
         required: false
-        default: 'iOS Key VN: giao diện iOS Sáng/Tối, Telex chuẩn UniKey + vá lỗi trượt phím ngoại tuyến, AI sửa chính tả cả câu, tính nhẩm dấu =, dịch 6 chiều Việt-Anh-Trung, giọng nói và Clipboard.'
+        default: 'Nâng cấp lõi vá lỗi trượt phím Telex 4 tầng siêu tốc, hoàn tác tức thì bằng 1 phím Backspace, tự học danh sách trắng cá nhân khi hoàn tác từ 2 lần, và bổ sung não dự phòng sửa nhanh ngoại tuyến cho nút ✨ AI Sửa chính tả.'
         type: string
 
 permissions:
@@ -105,12 +105,35 @@ jobs:
 
           ls -lh "$OUT_DIR"
 
+      - name: Compose GitHub Release body
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
+        run: |
+          BODY_FILE="${{ runner.temp }}/release_body.md"
+          {
+            echo "## 🆕 Có gì mới ở bản v${VERSION_NAME}"
+            echo ""
+            if [ -n "$RELEASE_NOTES_INPUT" ]; then
+              printf '%s\n' "$RELEASE_NOTES_INPUT"
+            else
+              echo "Cập nhật cải tiến hiệu năng và độ ổn định cho iOS Key VN."
+            fi
+            echo ""
+            echo "---"
+            echo ""
+            if [ -f "RELEASE_NOTES.md" ]; then
+              cat "RELEASE_NOTES.md"
+            fi
+          } > "$BODY_FILE"
+          head -n 25 "$BODY_FILE"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version_name }}
           name: iOS Key VN v${{ inputs.version_name }}
-          body: ${{ inputs.release_notes }}
+          body_path: ${{ runner.temp }}/release_body.md
           files: ${{ runner.temp }}/release-apks/*.apk
           fail_on_unmatched_files: true
 

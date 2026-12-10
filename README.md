@@ -1,160 +1,73 @@
-# HeliBoard Telex
+# ⌨️ iOS Key VN
 
 <p align="center">
-  <strong>English</strong> | <a href="README.vi.md">Tiếng Việt</a>
+  <strong>Bàn phím Tiếng Việt phong cách iOS cho Android — Miễn phí, không quảng cáo, mã nguồn mở.</strong>
 </p>
 
 <p align="center">
-  <strong>Privacy-conscious, 100% offline Android keyboard with an intelligent native Vietnamese Telex engine.</strong>
+  <a href="https://github.com/dearboy9x9/HeliBoard-Telex/releases/latest">
+    <img src="https://img.shields.io/badge/Download-T%E1%BA%A3i%20b%E1%BA%A3n%20m%E1%BB%9Bi%20nh%E1%BA%A5t%20(APK)-007AFF?style=for-the-badge&logo=android&logoColor=white" alt="Tải iOS Key VN mới nhất">
+  </a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3">
-  <img src="https://img.shields.io/badge/Internet_Permission-NONE_(100%25_Offline)-brightgreen.svg" alt="No Internet">
-  <img src="https://img.shields.io/badge/Language-Vietnamese%20%2B%20Multilingual-orange.svg" alt="Vietnamese + Multilingual">
-  <img src="https://img.shields.io/badge/Architecture-arm64--v8a-informational.svg" alt="arm64-v8a">
+  <img src="https://img.shields.io/badge/Package-com.kien.ioskeyboard-informational.svg" alt="Package">
+  <img src="https://img.shields.io/badge/Sound%20Pack-Leobog%20HI8SE-purple.svg" alt="Leobog HI8SE">
+  <img src="https://img.shields.io/badge/Architecture-arm64--v8a-success.svg" alt="arm64-v8a">
 </p>
 
 <p align="center">
-  <img src="docs/images/telex-typing.png" alt="Typing Vietnamese with Telex: 'tôi đang gõ tiếng việt đươ' with suggestions 'đường', 'được', 'đượm'" width="45%">
+  <img src="docs/images/telex-typing.png" alt="Gõ tiếng Việt Telex trên iOS Key VN" width="45%">
   &nbsp;
-  <img src="docs/images/telex-settings.png" alt="Vietnamese Telex settings on the Vietnamese language screen" width="30%">
+  <img src="docs/images/telex-settings.png" alt="Cài đặt bộ gõ tiếng Việt Telex" width="30%">
 </p>
 
 ---
 
-## 🌟 Overview
+## 🌟 Giới thiệu
 
-**HeliBoard Telex** is an enhanced fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard) (based on OpenBoard / AOSP Keyboard) featuring a **built-in intelligent Vietnamese Telex engine** and a **bundled Vietnamese dictionary**.
-
-Unlike standard AOSP keyboards that rely on basic combiners or require manual dictionary downloads, HeliBoard Telex offers a modern, desktop-class Vietnamese typing experience (inspired by UniKey, OpenKey, and EVKey) directly on Android while keeping the zero-internet privacy guarantee.
-
-The Telex engine, its typing options and the Vietnamese word data come from **[VietTelex](https://github.com/ptrinh/viettelex)** by Phil Trinh, a Vietnamese Telex input method for macOS, iOS and Android. HeliBoard Telex brings that engine into HeliBoard.
+**iOS Key VN** là phiên bản tùy biến chuyên sâu cho người dùng Việt Nam phát triển trên nền mã nguồn mở **[HeliBoard-Telex](https://github.com/dearboy9x9/HeliBoard-Telex)** (kế thừa từ [HeliBoard](https://github.com/Helium314/HeliBoard) và lõi gõ [VietTelex](https://github.com/ptrinh/viettelex)). Ứng dụng mang đến giao diện **iOS Light / iOS Dark** thanh lịch, trải nghiệm gõ Telex chuẩn UniKey thông minh cùng loạt công cụ tăng tốc nhập liệu thực chiến ngay trên bàn phím.
 
 ---
 
-## ✨ Vietnamese Telex Engine Features
+## ✨ Bảng tính năng nổi bật (v1.3.0)
 
-The features and options below follow [VietTelex](https://github.com/ptrinh/viettelex):
-
-* **🎯 Free Diacritic Placement (*Bỏ dấu tự do*)**: Type tone and accent keys at any point within a syllable (e.g. typing `thuongw` or `thuowng` both yield `thương`).
-* **🔤 Contextual English Detection (*Quyết định theo ngữ cảnh*)**: Recognizes English phrases to avoid accidental tone marks, and corrects earlier words once a sentence turns out to be English (`his car is very fast` stays as typed).
-* **↩️ Auto-Restore English Words (*Tự khôi phục từ Tiếng Anh*)**: At the end of a word, English words and invalid syllables go back to the keys you typed (`text`, `google`, `user`).
-* **⚡ Simple Telex (*Telex đơn giản*)**: Keeps `w` at the beginning of a word as `w` (e.g., `web`, `wifi`) instead of auto-converting to `ư`.
-* **👆 Adjacent-Key Correction (*Gợi ý sửa lỗi chạm trượt*)**: Detects mistyped neighboring keys and suggests the intended word on the suggestion strip (`cyar` → `của`, `bnaj` → `bạn`). It only suggests, never replaces on its own.
-* **🛡️ Live Spell Checking (*Kiểm tra chính tả khi gõ*)**: Stops adding diacritics as soon as the word cannot be Vietnamese (`thanks` does not become `thánk`).
-* **✏️ Re-Edit Completed Words (*Sửa dấu từ đã gõ*)**: Backspace into a word, or move the cursor back to it, then add or change its tone (`anh` → `ánh`, `vieet` → `việt`, `tiê` + `ngs` → `tiếng`).
-* **📚 Bundled Vietnamese Dictionary**: Includes `main_vi.dict` and `vnlexicon.bin` out of the box—no external dictionary setup required for spellchecking, predictions, and autocorrection.
-* **⚙️ Clean Per-Language Settings**: Vietnamese-specific preferences live exclusively within the Vietnamese layout configuration screen (`Settings → Languages & Layouts → Vietnamese`), keeping global preference screens clean and uncluttered.
+| Nhóm tính năng | Mô tả chi tiết |
+|---|---|
+| **🇻🇳 Telex chuẩn UniKey + Vá trượt phím 4 tầng** | Bỏ dấu tự do, đặt dấu kiểu mới/cũ, tự bảo vệ từ tiếng Anh & từ viết tắt chat (`ko`, `đc`, `stk`, `clb`, `150k`...). Tự động sửa trượt phím ngoại tuyến 4 tầng (<2ms/từ): gộp ký tự lặp (`ttrường → trường`, `đượcc → được`), bỏ `w` thừa (`vieetws → viết`, `bietws → biết`), đảo phím lệch nhịp (`kôhng → không`, `ngưiof → người`, `tinegs → tiếng`, `mouns → muốn`), xóa ký tự quệt cạnh (`khônhg → không`, `cpos → có`) và thay phím lân cận (`tuej → tự`, `suej → sự`, `nuer → nữ`, `ngyoiwf → người`). |
+| **↩️ Hoàn tác 1 phím Backspace & Tự học từ bỏ qua** | Chạm **Backspace** ngay sau khi từ vừa tự sửa để khôi phục ngay lập tức về từ gốc (kiểu iOS). Khi bạn hoàn tác cùng 1 từ **từ 2 lần trở lên**, bàn phím tự học và lưu vào **Danh sách trắng cá nhân** để không tự sửa từ đó nữa (xem/xóa dễ dàng trong *Cài đặt → Từ đã học không tự sửa*). |
+| **✨ AI Sửa chính tả & Ngữ cảnh cả câu (Hybrid)** | Nút **✨ AI Sửa chính tả** ghim sẵn trên thanh công cụ (hoặc tùy chọn **bấm Space 2 lần**). Kết nối **Gemini AI** sửa sạch chính tả, lỗi trượt Telex, dấu câu và ngữ cảnh cả câu mà giữ nguyên 100% ý gốc & cách xưng hô thân mật, kèm nút **↩️ Hoàn tác** 6 giây. Khi **mất mạng hoặc chưa nhập API Key**, tự động chuyển sang **Sửa nhanh ngoại tuyến (⚡)** dựa trên lõi 4 tầng. |
+| **🧮 Tính nhẩm nhanh trực tiếp sau dấu `=`** | Gõ biểu thức toán học ngay trong ô chat rồi bấm `=` để tính tức thì (VD: `150k*4=600.000`, `2tr-350k=1.650.000`, `1.200.000*10%=120.000`), hỗ trợ `k`, `tr`, `%`, dấu chấm hàng nghìn, phẩy thập phân và tính nối tiếp. |
+| **🌐 Thanh Dịch 6 chiều Việt ⇄ Anh ⇄ Trung** | Tích hợp trực tiếp trên bàn phím, hỗ trợ dịch qua lại **Việt / Anh / Trung** và nút **Dịch Clipboard** để chèn hoặc thay thế nhanh đoạn văn đang soạn. |
+| **🔊 Âm thanh phím cơ thật `Leobog HI8SE`** | 2 chế độ âm thanh tinh gọn: **Leobog HI8SE** (cắt từ bản thu phím cơ thật với 4 biến thể phím chữ xoay vòng ngẫu nhiên + âm riêng cho Space, Backspace, Enter) và **Êm đồng bộ theo phím chữ** (loại bỏ tiếng tạch tạch chói tai). |
+| **🎨 Giao diện iOS & Tiện ích đầy đủ** | Giao diện **iOS Light** / **iOS Dark**, nhập liệu bằng giọng nói, lịch sử Clipboard (có ghim), từ điển cá nhân gõ tắt, vuốt phím Space di chuyển con trỏ, và **Sao lưu / Khôi phục** toàn bộ cài đặt chỉ với 1 chạm. |
 
 ---
 
-## 🏗️ Architecture
+## 🚀 Hướng dẫn cài đặt & kích hoạt (3 bước)
 
-The Vietnamese layer plugs into HeliBoard through its existing **combiner** mechanism (the one used for Korean Hangul and Bengali Khipro), as a new `viet_telex` combiner. It is kept apart from HeliBoard's own code so new HeliBoard versions can be merged with few conflicts.
+### 1. Tải & cài đặt ứng dụng
+- Bấm nút tải trên cùng hoặc truy cập trang **[Releases mới nhất](https://github.com/dearboy9x9/HeliBoard-Telex/releases/latest)** và tải tệp **`iOS-Key-VN-v...-arm64-v8a.apk`**.
+- Cài đặt trực tiếp (nếu nâng cấp từ bản cũ, cài đè giữ nguyên toàn bộ cài đặt và từ đã học).
+- Mở **Cài đặt Android → Ngôn ngữ & phương thức nhập** (hoặc **Quản lý chung → Danh sách bàn phím**), bật **iOS Key VN** và đặt làm bàn phím mặc định.
 
-```mermaid
-flowchart TB
-    subgraph UP["HeliBoard (upstream) — only one-line hook calls"]
-        direction LR
-        LatinIME
-        InputLogic
-        WordComposer
-        Suggest
-        CombinerChain
-    end
-    subgraph GLUE["app/…/helium314/keyboard/viettelex/"]
-        direction LR
-        Hooks["VietTelexHooks"]
-        Combiner["VietTelexCombiner"]
-        Settings["VietTelexSettings"]
-    end
-    subgraph CORE[":viettelex-core — pure Kotlin/JVM"]
-        direction LR
-        Engine["TelexEngine"]
-        VNSuggest["VNSuggest + vnlexicon.bin"]
-        Fixer["AdjacentKeyFixer"]
-    end
-    UP --> GLUE --> CORE
-```
+### 2. Bật nút Micro (Nhập liệu giọng nói)
+- Vào **Cài đặt hệ thống → Quản lý chung → Danh sách bàn phím và mặc định**, bật **Nhập bằng giọng nói của Google** (*Google Voice Typing*).
+- Chạm biểu tượng **Micro** trên thanh công cụ bàn phím để nhập liệu giọng nói tiếng Việt.
 
-| Layer | Location | Role |
-|---|---|---|
-| Engine | `viettelex-core/` | Telex composition, syllable validation, English detection, completions, slip correction. No Android dependency. |
-| Glue | `app/src/main/java/helium314/keyboard/viettelex/` | The `viet_telex` combiner, all hook logic, the seven `vn_*` settings and their UI. |
-| Hooks | `InputLogic`, `WordComposer`, `Suggest`, `CombinerChain`, `LatinIME`, … | One-line calls into `VietTelexHooks`. HeliBoard's `Settings`, `SettingsValues`, `Defaults` and `strings.xml` are unchanged. |
+### 3. Kích hoạt Gemini AI Sửa chính tả miễn phí (30 giây)
+> *Mẹo: Không cần API Key bạn vẫn có thể bấm nút **✨** để chạy chế độ **Sửa nhanh ngoại tuyến (⚡)**.*
 
-How a keystroke flows: `InputLogic` → `WordComposer` → `VietTelexCombiner` → `TelexEngine` composes `tieengs` into `tiếng`, which HeliBoard shows as the composing word. At a space or punctuation, the engine decides whether to keep the Vietnamese word or restore the typed keys, and updates the English context.
-
-More detail, with diagrams for every flow (in Vietnamese): [`docs/VIETNAMESE_TELEX.md`](docs/VIETNAMESE_TELEX.md).
-
-### Staying up to date with HeliBoard
-
-`scripts/sync-upstream.sh` merges a HeliBoard branch or release tag and runs the Vietnamese tests. The **Sync upstream HeliBoard** workflow (Actions tab, run manually) does the same on GitHub, builds the APK and opens a pull request, or an issue listing the files if the merge conflicts. Hook points and conflict resolution: [`docs/UPSTREAM_SYNC.md`](docs/UPSTREAM_SYNC.md).
+1. Lấy API Key miễn phí tại **[https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)** (đăng nhập Google → **Create API key**).
+2. Mở app **iOS Key VN → AI Sửa chính tả → Gemini API Key** và dán khóa của bạn vào (khóa chỉ lưu cục bộ trên máy, không bao giờ gửi đi đâu ngoài máy chủ Gemini).
+3. Bấm **Kiểm tra kết nối API** để xác nhận kết nối thành công.
 
 ---
 
-## 🔒 Privacy & Core HeliBoard Features
+## 📜 Mã nguồn mở & Giấy phép
 
-* **100% Offline**: Requires **NO internet permission** in AndroidManifest. Your keystrokes never leave your device.
-* **Custom Themes**: Dynamic Material You colors (Android 12+), dark/light theme matching, and full custom color styling.
-* **Clipboard History**: Built-in clipboard manager with pinned clips and auto-purge options.
-* **Multiple Layouts**: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, PC layout, and customizable layouts.
-* **One-Handed & Split Keyboard**: Ergonomic typing modes for large devices and foldables.
-* **Glide Typing**: Compatible with gesture typing libraries extracted from standard GApps packages.
-* **Backup & Restore**: Easily export and import your keyboard settings and learned words.
+Dự án **iOS Key VN** được tùy biến từ mã nguồn mở **[HeliBoard-Telex](https://github.com/dearboy9x9/HeliBoard-Telex)**, phát triển trên nền **[HeliBoard](https://github.com/Helium314/HeliBoard)** và bộ lõi gõ **[VietTelex](https://github.com/ptrinh/viettelex)** theo giấy phép **GNU General Public License v3.0 (GPL-3.0)**.
 
----
-
-## 🚀 Getting Started
-
-### Installation
-Download the latest APK (`arm64-v8a`) from the **[Releases](../../releases)** tab or the latest **[Actions Artifacts](../../actions)**.
-
-### Enabling the Keyboard
-1. Go to **Settings → System → Languages & Input → On-screen keyboard**.
-2. Enable **HeliBoard Telex**.
-3. Select **HeliBoard Telex** as your default input method.
-4. Open keyboard settings → **Languages & Layouts** → enable **Vietnamese**, then tap it to configure the Telex options.
-
----
-
-## 🛠️ Building from Source
-
-### Prerequisites
-- JDK 17+ (a full JDK with `javac`)
-- Android SDK (API 37, Build Tools, NDK)
-
-### Build APK
-```bash
-# Clone the repository
-git clone git@github.com:tecix/HeliBoard-Telex.git
-cd HeliBoard-Telex
-
-# Build debug APK (arm64-v8a)
-./gradlew assembleDebug
-```
-The compiled APK will be located at:
-`app/build/outputs/apk/debug/HeliBoard-Telex_*-debug.apk`
-
-### Run the Vietnamese tests
-```bash
-./gradlew :viettelex-core:test :app:testDebugUnitTest \
-    --tests 'helium314.keyboard.viettelex.*' --tests 'helium314.keyboard.latin.VietTelexInputLogicTest'
-```
-Engine tests run on the plain JVM; the others use Robolectric and type through the real `LatinIME`/`InputLogic`.
-
----
-
-## 📜 License & Credits
-
-- **HeliBoard Telex** is licensed under [GNU General Public License v3.0](LICENSE).
-- Portions derived from AOSP Keyboard are licensed under [Apache License 2.0](LICENSE-Apache-2.0).
-- Icon licensed under [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0).
-- The Telex engine in `viettelex-core/` is adapted from [VietTelex](https://github.com/ptrinh/viettelex), Copyright (c) 2026 Phil Trinh, [MIT License](viettelex-core/LICENSE).
-
-### Acknowledgements
-- [VietTelex](https://github.com/ptrinh/viettelex) / [Phil Trinh](https://github.com/ptrinh) — inspiration, Telex engine, typing options and Vietnamese word data
-- [HeliBoard](https://github.com/HeliBorg/HeliBoard) / [Helium314](https://github.com/Helium314)
-- [OpenBoard](https://github.com/openboard-team/openboard)
-- [AOSP LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)
+- Chi tiết kỹ thuật bộ gõ Telex: [`docs/VIETNAMESE_TELEX.md`](docs/VIETNAMESE_TELEX.md)
+- Ghi chú phát hành chuẩn: [`RELEASE_NOTES.md`](RELEASE_NOTES.md)

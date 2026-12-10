@@ -2,14 +2,32 @@
 package helium314.keyboard.viettelex
 
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
+import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import java.util.Locale
 
@@ -38,6 +56,85 @@ fun createVietnameseSettings(context: Context) = listOf(
         R.string.vn_telex_slip_fix_title, R.string.vn_telex_slip_fix_summary
     ) {
         SwitchPreference(it, VietTelexSettings.DEFAULT)
+    },
+    Setting(context, VietTelexSettings.PREF_VIET_SLIP_IGNORED_WORDS,
+        R.string.vn_slip_ignored_words_title
+    ) { setting ->
+        val ctx = LocalContext.current
+        val prefs = ctx.prefs()
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        var words by remember { mutableStateOf(VietTelexSettings.getIgnoredWordsSorted(prefs)) }
+        val desc = if (words.isEmpty()) {
+            stringResource(R.string.vn_slip_ignored_words_empty)
+        } else {
+            stringResource(R.string.vn_slip_ignored_words_count, words.size)
+        }
+        Preference(
+            name = setting.title,
+            description = desc,
+            onClick = {
+                words = VietTelexSettings.getIgnoredWordsSorted(prefs)
+                showDialog = true
+            }
+        )
+        if (showDialog) {
+            ThreeButtonAlertDialog(
+                onDismissRequest = { showDialog = false },
+                onConfirmed = { showDialog = false },
+                confirmButtonText = null,
+                cancelButtonText = stringResource(android.R.string.ok),
+                neutralButtonText = if (words.isNotEmpty()) {
+                    stringResource(R.string.vn_slip_ignored_words_clear_all)
+                } else null,
+                onNeutral = {
+                    VietTelexSettings.clearIgnoredWords(prefs)
+                    words = emptyList()
+                    showDialog = false
+                },
+                scrollContent = true,
+                title = { Text(setting.title) },
+                content = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (words.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.vn_slip_ignored_words_empty),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.vn_slip_ignored_words_dialog_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                            words.forEach { word ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            VietTelexSettings.removeIgnoredWord(prefs, word)
+                                            words = VietTelexSettings.getIgnoredWordsSorted(prefs)
+                                        }
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = word, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        text = "✕",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            )
+        }
     },
     Setting(context, VietTelexSettings.PREF_AUTO_RESTORE,
         R.string.vn_auto_restore_title, R.string.vn_auto_restore_summary
