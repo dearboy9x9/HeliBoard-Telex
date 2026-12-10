@@ -27,16 +27,18 @@ import helium314.keyboard.latin.settings.SettingsValues;
 /**
  * This class gathers audio feedback and haptic feedback functions.
  * <p>
- * It offers a consistent and simple interface that allows LatinIME to forget about the
- * complexity of settings and the like.
+ * Supports two keypress sound profiles:
+ * - {@link #SOUND_PROFILE_LEOBOG_HI8SE}: real Leobog HI8SE mechanical keyboard recordings loaded
+ *   into a low-latency SoundPool (4 non-repeating letter variants + dedicated Space, Backspace, Enter).
+ * - {@link #SOUND_PROFILE_UNIFIED_STANDARD}: unified {@link AudioManager#FX_KEYPRESS_STANDARD} for all keys.
  */
 public final class AudioAndHapticFeedbackManager {
-    public static final String SOUND_PROFILE_IOS_SOFT = "ios_soft";
+    public static final String SOUND_PROFILE_LEOBOG_HI8SE = "leobog_hi8se";
     public static final String SOUND_PROFILE_UNIFIED_STANDARD = "unified_standard";
-    public static final String SOUND_PROFILE_SYSTEM_DEFAULT = "system_default";
 
-    private static final int SOUND_POOL_MAX_STREAMS = 6;
-    private static final float SOUND_POOL_DEFAULT_VOLUME = 0.65f;
+    private static final int SOUND_POOL_MAX_STREAMS = 8;
+    private static final float SOUND_POOL_DEFAULT_VOLUME = 0.72f;
+    private static final float MODIFIER_VOLUME_SCALE = 0.85f;
     private static final long PREVIEW_SPACE_DELAY_MS = 150L;
 
     private Context mAppContext;
@@ -44,10 +46,16 @@ public final class AudioAndHapticFeedbackManager {
     private Vibrator mVibrator;
 
     private SoundPool mSoundPool;
-    private int mStandardSoundId = 0;
-    private int mModifierSoundId = 0;
-    private volatile boolean mStandardSoundLoaded = false;
-    private volatile boolean mModifierSoundLoaded = false;
+    private final int[] mKeySoundIds = new int[4];
+    private final boolean[] mKeySoundLoaded = new boolean[4];
+    private int mSpaceSoundId = 0;
+    private int mBackspaceSoundId = 0;
+    private int mEnterSoundId = 0;
+    private volatile boolean mSpaceSoundLoaded = false;
+    private volatile boolean mBackspaceSoundLoaded = false;
+    private volatile boolean mEnterSoundLoaded = false;
+    private int mLastKeyIndex = -1;
+
     private volatile float mPendingPreviewVolume = -1f;
     private volatile boolean mPendingPreviewWithSpace = false;
     private final Handler mPreviewHandler = new Handler(Looper.getMainLooper());
@@ -68,6 +76,16 @@ public final class AudioAndHapticFeedbackManager {
         // Intentional empty constructor for singleton.
     }
 
+    /**
+     * Normalizes any stored sound profile value (including removed legacy values such as
+     * "ios_soft" or "system_default") into one of the two supported profiles.
+     */
+    public static String normalizeSoundProfile(final String profile) {
+        return SOUND_PROFILE_UNIFIED_STANDARD.equals(profile)
+                ? SOUND_PROFILE_UNIFIED_STANDARD
+                : SOUND_PROFILE_LEOBOG_HI8SE;
+    }
+
     public static void init(final Context context) {
         sInstance.initInternal(context);
     }
@@ -82,14 +100,12 @@ public final class AudioAndHapticFeedbackManager {
         initSoundPoolIfNeeded(mAppContext);
     }
 
-    private static float randomRate(final boolean isModifier) {
+    private static float randomRate(final boolean isLargeKey) {
         final ThreadLocalRandom rng = ThreadLocalRandom.current();
-        if (isModifier) {
-            // Space / Backspace / Enter: subtle 0.98f..1.02f variation
-            return 0.98f + rng.nextFloat() * 0.04f;
+        if (isLargeKey) {
+            return 0.99f + rng.nextFloat() * 0.02f;
         }
-        // Standard letter keys: natural 0.97f..1.03f variation
-        return 0.97f + rng.nextFloat() * 0.06f;
+        return 0.98f + rng.nextFloat() * 0.04f;
     }
 
     private synchronized void initSoundPoolIfNeeded(final Context context) {
@@ -109,31 +125,49 @@ public final class AudioAndHapticFeedbackManager {
                 if (status != 0) {
                     return;
                 }
-                if (sampleId == mStandardSoundId) {
-                    mStandardSoundLoaded = true;
-                    final float pendingVol = mPendingPreviewVolume;
-                    final boolean withSpace = mPendingPreviewWithSpace;
-                    if (pendingVol > 0f) {
-                        mPendingPreviewVolume = -1f;
-                        mPendingPreviewWithSpace = false;
-                        try {
-                            soundPool.play(mStandardSoundId, pendingVol, pendingVol, 1, 0, randomRate(false));
-                            if (withSpace) {
-                                schedulePreviewModifierSound(SOUND_PROFILE_IOS_SOFT, pendingVol);
+                for (int i = 0; i < mKeySoundIds.length; i++) {
+                    if (sampleId == mKeySoundIds[i]) {
+                        mKeySoundLoaded[i] = true;
+                        final float pendingVol = mPendingPreviewVolume;
+                        final boolean withSpace = mPendingPreviewWithSpace;
+                        if (pendingVol > 0f) {
+                            mPendingPreviewVolume = -1f;
+                            mPendingPreviewWithSpace = false;
+                            try {
+                                soundPool.play(mKeySoundIds[i], pendingVol, pendingVol, 1, 0, randomRate(false));
+                                if (withSpace) {
+                                    schedulePreviewSpaceSound(SOUND_PROFILE_LEOBOG_HI8SE, pendingVol);
+                                }
+                            } catch (final Throwable ignored) {
+                                // Ignore audio errors on preview
                             }
-                        } catch (final Throwable ignored) {
-                            // Ignore audio errors on preview
                         }
+                        return;
                     }
-                } else if (sampleId == mModifierSoundId) {
-                    mModifierSoundLoaded = true;
+                }
+                if (sampleId == mSpaceSoundId) {
+                    mSpaceSoundLoaded = true;
+                } else if (sampleId == mBackspaceSoundId) {
+                    mBackspaceSoundLoaded = true;
+                } else if (sampleId == mEnterSoundId) {
+                    mEnterSoundLoaded = true;
                 }
             });
             mSoundPool = pool;
-            mStandardSoundLoaded = false;
-            mModifierSoundLoaded = false;
-            mStandardSoundId = pool.load(context, R.raw.ios_key_standard, 1);
-            mModifierSoundId = pool.load(context, R.raw.ios_key_modifier, 1);
+            for (int i = 0; i < mKeySoundLoaded.length; i++) {
+                mKeySoundLoaded[i] = false;
+            }
+            mSpaceSoundLoaded = false;
+            mBackspaceSoundLoaded = false;
+            mEnterSoundLoaded = false;
+
+            mKeySoundIds[0] = pool.load(context, R.raw.leobog_key_1, 1);
+            mKeySoundIds[1] = pool.load(context, R.raw.leobog_key_2, 1);
+            mKeySoundIds[2] = pool.load(context, R.raw.leobog_key_3, 1);
+            mKeySoundIds[3] = pool.load(context, R.raw.leobog_key_4, 1);
+            mSpaceSoundId = pool.load(context, R.raw.leobog_space, 1);
+            mBackspaceSoundId = pool.load(context, R.raw.leobog_backspace, 1);
+            mEnterSoundId = pool.load(context, R.raw.leobog_enter, 1);
         } catch (final Throwable ignored) {
             releaseSoundPool();
         }
@@ -143,10 +177,17 @@ public final class AudioAndHapticFeedbackManager {
         mPreviewHandler.removeCallbacksAndMessages(null);
         mPendingPreviewVolume = -1f;
         mPendingPreviewWithSpace = false;
-        mStandardSoundLoaded = false;
-        mModifierSoundLoaded = false;
-        mStandardSoundId = 0;
-        mModifierSoundId = 0;
+        for (int i = 0; i < mKeySoundIds.length; i++) {
+            mKeySoundIds[i] = 0;
+            mKeySoundLoaded[i] = false;
+        }
+        mSpaceSoundId = 0;
+        mBackspaceSoundId = 0;
+        mEnterSoundId = 0;
+        mSpaceSoundLoaded = false;
+        mBackspaceSoundLoaded = false;
+        mEnterSoundLoaded = false;
+        mLastKeyIndex = -1;
         if (mSoundPool != null) {
             try {
                 mSoundPool.release();
@@ -188,18 +229,13 @@ public final class AudioAndHapticFeedbackManager {
         return mAudioManager.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
     }
 
-    private static boolean isModifierOrSpecialKey(final int code) {
-        return code == Constants.CODE_SPACE
-                || code == Constants.CODE_ENTER
-                || code == KeyCode.DELETE
-                || code == KeyCode.DELETE_WORD
-                || code == KeyCode.SHIFT
+    private static boolean isOtherModifierKey(final int code) {
+        return code == KeyCode.SHIFT
                 || code == KeyCode.CAPS_LOCK
                 || code == KeyCode.ALPHA
                 || code == KeyCode.SYMBOL
                 || code == KeyCode.SYMBOL_ALPHA
                 || code == KeyCode.NUMPAD
-                || code == KeyCode.SHIFT_ENTER
                 || code == KeyCode.TAB
                 || code == KeyCode.LANGUAGE_SWITCH
                 || code == KeyCode.EMOJI
@@ -221,9 +257,41 @@ public final class AudioAndHapticFeedbackManager {
         return Math.max(0f, Math.min(1f, keypressSoundVolume));
     }
 
-    private boolean playIosSoftSound(final boolean isModifier, final float keypressSoundVolume) {
-        final float volume = resolveSoundPoolVolume(keypressSoundVolume);
-        if (volume <= 0f) {
+    /** Picks a loaded key sound variant (0..3) while avoiding repeating the previous index twice in a row. */
+    private int pickRandomLoadedKeySoundId() {
+        int loadedCount = 0;
+        for (int i = 0; i < mKeySoundIds.length; i++) {
+            if (mKeySoundLoaded[i] && mKeySoundIds[i] != 0) {
+                loadedCount++;
+            }
+        }
+        if (loadedCount == 0) {
+            return 0;
+        }
+        final int[] candidates = new int[loadedCount];
+        int pos = 0;
+        for (int i = 0; i < mKeySoundIds.length; i++) {
+            if (mKeySoundLoaded[i] && mKeySoundIds[i] != 0) {
+                candidates[pos++] = i;
+            }
+        }
+        int chosenIdx = candidates[ThreadLocalRandom.current().nextInt(loadedCount)];
+        if (loadedCount > 1 && chosenIdx == mLastKeyIndex) {
+            // Advance to next loaded variant to avoid consecutive duplicates
+            for (int k = 0; k < loadedCount; k++) {
+                if (candidates[k] == chosenIdx) {
+                    chosenIdx = candidates[(k + 1) % loadedCount];
+                    break;
+                }
+            }
+        }
+        mLastKeyIndex = chosenIdx;
+        return mKeySoundIds[chosenIdx];
+    }
+
+    private boolean playLeobogSound(final int code, final float keypressSoundVolume) {
+        final float baseVolume = resolveSoundPoolVolume(keypressSoundVolume);
+        if (baseVolume <= 0f) {
             return true;
         }
         if (mSoundPool == null && mAppContext != null) {
@@ -233,13 +301,33 @@ public final class AudioAndHapticFeedbackManager {
         if (pool == null) {
             return false;
         }
-        final int soundId = isModifier ? mModifierSoundId : mStandardSoundId;
-        final boolean loaded = isModifier ? mModifierSoundLoaded : mStandardSoundLoaded;
-        if (!loaded || soundId == 0) {
+
+        final int soundId;
+        float volume = baseVolume;
+        boolean isLargeKey = false;
+
+        if (code == Constants.CODE_SPACE) {
+            soundId = mSpaceSoundLoaded ? mSpaceSoundId : 0;
+            isLargeKey = true;
+        } else if (code == KeyCode.DELETE || code == KeyCode.DELETE_WORD) {
+            soundId = mBackspaceSoundLoaded ? mBackspaceSoundId : 0;
+            isLargeKey = true;
+        } else if (code == Constants.CODE_ENTER || code == KeyCode.SHIFT_ENTER) {
+            soundId = mEnterSoundLoaded ? mEnterSoundId : 0;
+            isLargeKey = true;
+        } else if (isOtherModifierKey(code)) {
+            soundId = mBackspaceSoundLoaded ? mBackspaceSoundId : pickRandomLoadedKeySoundId();
+            volume = baseVolume * MODIFIER_VOLUME_SCALE;
+            isLargeKey = true;
+        } else {
+            soundId = pickRandomLoadedKeySoundId();
+        }
+
+        if (soundId == 0) {
             return false;
         }
         try {
-            return pool.play(soundId, volume, volume, 1, 0, randomRate(isModifier)) != 0;
+            return pool.play(soundId, volume, volume, 1, 0, randomRate(isLargeKey)) != 0;
         } catch (final Throwable ignored) {
             return false;
         }
@@ -257,46 +345,26 @@ public final class AudioAndHapticFeedbackManager {
             return;
         }
         final float volume = mSettingsValues.mKeypressSoundVolume;
-        final String profile = mActiveSoundProfile != null
-                ? mActiveSoundProfile
-                : Defaults.PREF_KEYPRESS_SOUND_PROFILE;
+        final String profile = normalizeSoundProfile(mActiveSoundProfile);
 
-        switch (profile) {
-            case SOUND_PROFILE_UNIFIED_STANDARD ->
-                    mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
-            case SOUND_PROFILE_SYSTEM_DEFAULT -> {
-                final int sound = switch (code) {
-                    case KeyCode.DELETE -> AudioManager.FX_KEYPRESS_DELETE;
-                    case Constants.CODE_ENTER -> AudioManager.FX_KEYPRESS_RETURN;
-                    case Constants.CODE_SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR;
-                    default -> AudioManager.FX_KEYPRESS_STANDARD;
-                };
-                mAudioManager.playSoundEffect(sound, volume);
-            }
-            case SOUND_PROFILE_IOS_SOFT -> {
-                if (!playIosSoftSound(isModifierOrSpecialKey(code), volume)) {
-                    mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
-                }
-            }
-            default -> {
-                if (!playIosSoftSound(isModifierOrSpecialKey(code), volume)) {
-                    mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
-                }
+        if (SOUND_PROFILE_UNIFIED_STANDARD.equals(profile)) {
+            mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
+        } else {
+            if (!playLeobogSound(code, volume)) {
+                mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
             }
         }
     }
 
-    private void schedulePreviewModifierSound(final String profile, final float volume) {
+    private void schedulePreviewSpaceSound(final String profile, final float volume) {
         mPreviewHandler.postDelayed(() -> {
             if (mAudioManager == null || mAudioManager.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
                 return;
             }
-            if (SOUND_PROFILE_IOS_SOFT.equals(profile)) {
-                if (!playIosSoftSound(true, volume)) {
+            if (SOUND_PROFILE_LEOBOG_HI8SE.equals(profile)) {
+                if (!playLeobogSound(Constants.CODE_SPACE, volume)) {
                     mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
                 }
-            } else if (SOUND_PROFILE_SYSTEM_DEFAULT.equals(profile)) {
-                mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_SPACEBAR, volume);
             } else {
                 mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
             }
@@ -314,13 +382,11 @@ public final class AudioAndHapticFeedbackManager {
             final boolean soundEnabled,
             final float volume
     ) {
-        if (profile != null && !profile.isEmpty()) {
-            mActiveSoundProfile = profile;
-        }
+        mActiveSoundProfile = normalizeSoundProfile(profile);
         if (context != null && (mAudioManager == null || mAppContext == null)) {
             initInternal(context);
         }
-        if (SOUND_PROFILE_IOS_SOFT.equals(mActiveSoundProfile) && context != null) {
+        if (SOUND_PROFILE_LEOBOG_HI8SE.equals(mActiveSoundProfile) && context != null) {
             initSoundPoolIfNeeded(mAppContext != null ? mAppContext : context.getApplicationContext());
         }
         if (soundEnabled) {
@@ -349,17 +415,15 @@ public final class AudioAndHapticFeedbackManager {
         if (mAudioManager == null || mAudioManager.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
             return;
         }
-        final String effectiveProfile = (profile != null && !profile.isEmpty())
-                ? profile
-                : Defaults.PREF_KEYPRESS_SOUND_PROFILE;
-        if (SOUND_PROFILE_IOS_SOFT.equals(effectiveProfile)) {
+        final String effectiveProfile = normalizeSoundProfile(profile);
+        if (SOUND_PROFILE_LEOBOG_HI8SE.equals(effectiveProfile)) {
             final float spVol = resolveSoundPoolVolume(volume);
             if (spVol <= 0f) {
                 return;
             }
-            if (playIosSoftSound(false, volume)) {
+            if (playLeobogSound('a', volume)) {
                 if (followWithSpace) {
-                    schedulePreviewModifierSound(effectiveProfile, volume);
+                    schedulePreviewSpaceSound(effectiveProfile, volume);
                 }
             } else {
                 mPendingPreviewVolume = spVol;
@@ -371,7 +435,7 @@ public final class AudioAndHapticFeedbackManager {
         } else {
             mAudioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, volume);
             if (followWithSpace) {
-                schedulePreviewModifierSound(effectiveProfile, volume);
+                schedulePreviewSpaceSound(effectiveProfile, volume);
             }
         }
     }
@@ -398,10 +462,10 @@ public final class AudioAndHapticFeedbackManager {
 
     public void onSettingsChanged(final SettingsValues settingsValues) {
         mSettingsValues = settingsValues;
-        if (settingsValues != null && settingsValues.mKeypressSoundProfile != null) {
-            mActiveSoundProfile = settingsValues.mKeypressSoundProfile;
+        if (settingsValues != null) {
+            mActiveSoundProfile = normalizeSoundProfile(settingsValues.mKeypressSoundProfile);
         }
-        if (SOUND_PROFILE_IOS_SOFT.equals(mActiveSoundProfile) && mAppContext != null) {
+        if (SOUND_PROFILE_LEOBOG_HI8SE.equals(mActiveSoundProfile) && mAppContext != null) {
             initSoundPoolIfNeeded(mAppContext);
         }
         mSoundOn = reevaluateIfSoundIsOn();

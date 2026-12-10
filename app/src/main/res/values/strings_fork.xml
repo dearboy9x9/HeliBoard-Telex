@@ -48,7 +48,6 @@
     <string name="ai_proofread_error_model">Selected AI model not found (404)</string>
     <string name="ai_proofread_error_unknown">AI proofreading failed</string>
     <string name="keypress_sound_profile_title">Keypress sound style</string>
-    <string name="keypress_sound_profile_ios_soft">Mechanical Thock (Deep)</string>
+    <string name="keypress_sound_profile_leobog_hi8se">Leobog HI8SE</string>
     <string name="keypress_sound_profile_unified_standard">Soft unified (system standard)</string>
-    <string name="keypress_sound_profile_system_default">System default</string>
 </resources>

@@ -131,16 +131,20 @@ fun createPreferencesSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_KEYPRESS_SOUND_PROFILE, R.string.keypress_sound_profile_title) { setting ->
         val ctx = LocalContext.current
+        val sp = ctx.prefs()
+        val stored = sp.getString(setting.key, Defaults.PREF_KEYPRESS_SOUND_PROFILE)
+        val normalized = AudioAndHapticFeedbackManager.normalizeSoundProfile(stored)
+        if (stored != null && stored != normalized) {
+            sp.edit().putString(setting.key, normalized).apply()
+        }
         ListPreference(
             setting = setting,
             items = listOf(
-                stringResource(R.string.keypress_sound_profile_ios_soft) to AudioAndHapticFeedbackManager.SOUND_PROFILE_IOS_SOFT,
+                stringResource(R.string.keypress_sound_profile_leobog_hi8se) to AudioAndHapticFeedbackManager.SOUND_PROFILE_LEOBOG_HI8SE,
                 stringResource(R.string.keypress_sound_profile_unified_standard) to AudioAndHapticFeedbackManager.SOUND_PROFILE_UNIFIED_STANDARD,
-                stringResource(R.string.keypress_sound_profile_system_default) to AudioAndHapticFeedbackManager.SOUND_PROFILE_SYSTEM_DEFAULT,
             ),
             default = Defaults.PREF_KEYPRESS_SOUND_PROFILE
         ) { newProfile ->
-            val sp = ctx.prefs()
             val soundOn = sp.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON)
             val vol = sp.getFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, Defaults.PREF_KEYPRESS_SOUND_VOLUME)
             AudioAndHapticFeedbackManager.getInstance().onSoundProfileChangedFromSettings(ctx, newProfile, soundOn, vol)
