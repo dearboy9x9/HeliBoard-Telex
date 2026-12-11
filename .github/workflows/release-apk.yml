@@ -1,6 +1,9 @@
 name: Publish KeyVN Release
 
 on:
+  push:
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       version_name:
@@ -17,6 +20,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -24,6 +31,65 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          NOTES=""
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAME="$REF_NAME"
+            VERSION_NAME="${TAG_NAME#v}"
+            VERSION_NAME="${VERSION_NAME#V}"
+
+            TAG_OBJ_TYPE="$(git cat-file -t "refs/tags/$TAG_NAME" 2>/dev/null || true)"
+            if [ "$TAG_OBJ_TYPE" = "tag" ]; then
+              RAW_NOTES="$(git for-each-ref "refs/tags/$TAG_NAME" --format='%(contents)')"
+              if [ -n "$(printf '%s' "$RAW_NOTES" | tr -d '[:space:]')" ]; then
+                NOTES="$RAW_NOTES"
+              fi
+            fi
+
+            if [ -z "$(printf '%s' "$NOTES" | tr -d '[:space:]')" ]; then
+              PREV_TAG="$(git describe --tags --abbrev=0 "${TAG_NAME}^" 2>/dev/null || true)"
+              if [ -n "$PREV_TAG" ]; then
+                NOTES="$(git log "${PREV_TAG}..HEAD" --no-merges -n 15 --pretty=format:"- %s")"
+              fi
+            fi
+          else
+            RAW_VERSION="$(printf '%s' "$INPUT_VERSION_NAME" | xargs)"
+            VERSION_NAME="${RAW_VERSION#v}"
+            VERSION_NAME="${VERSION_NAME#V}"
+            if [ -z "$VERSION_NAME" ]; then
+              echo "::error::version_name không được để trống."
+              exit 1
+            fi
+            TAG_NAME="v${VERSION_NAME}"
+            if [ -n "$(printf '%s' "$INPUT_RELEASE_NOTES" | tr -d '[:space:]')" ]; then
+              NOTES="$INPUT_RELEASE_NOTES"
+            fi
+          fi
+
+          if [ -z "$(printf '%s' "$NOTES" | tr -d '[:space:]')" ]; then
+            NOTES="Cập nhật và cải tiến mới cho KeyVN."
+          fi
+
+          echo "Resolved tag_name=${TAG_NAME}"
+          echo "Resolved version_name=${VERSION_NAME}"
+
+          {
+            echo "tag_name=${TAG_NAME}"
+            echo "version_name=${VERSION_NAME}"
+            echo "release_notes<<EOF_KEYVN_RELEASE_NOTES"
+            printf '%s\n' "$NOTES"
+            echo "EOF_KEYVN_RELEASE_NOTES"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Validate release signing secrets
         env:
@@ -66,14 +132,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease -PversionCodeOffset=${{ github.run_number }} -PcustomVersionName="$VERSION_NAME"
 
       - name: Prepare renamed Release APKs
         env:
-          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
         run: |
           RELEASE_DIR="app/build/outputs/apk/release"
           OUT_DIR="${{ runner.temp }}/release-apks"
@@ -107,17 +173,17 @@ jobs:
 
       - name: Compose GitHub Release body
         env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          RELEASE_NOTES_CONTENT: ${{ steps.meta.outputs.release_notes }}
         run: |
           BODY_FILE="${{ runner.temp }}/release_body.md"
           {
-            echo "## 🆕 Có gì mới ở bản v${VERSION_NAME}"
+            echo "## 🆕 Có gì mới ở bản ${TAG_NAME}"
             echo ""
-            if [ -n "$RELEASE_NOTES_INPUT" ]; then
-              printf '%s\n' "$RELEASE_NOTES_INPUT"
+            if [ -n "$(printf '%s' "$RELEASE_NOTES_CONTENT" | tr -d '[:space:]')" ]; then
+              printf '%s\n' "$RELEASE_NOTES_CONTENT"
             else
-              echo "Cập nhật cải tiến hiệu năng và độ ổn định cho KeyVN."
+              echo "Cập nhật và cải tiến mới cho KeyVN."
             fi
             echo ""
             echo "---"
@@ -126,14 +192,15 @@ jobs:
               cat "RELEASE_NOTES.md"
             fi
           } > "$BODY_FILE"
-          head -n 25 "$BODY_FILE"
+          head -n 30 "$BODY_FILE"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version_name }}
-          name: KeyVN v${{ inputs.version_name }}
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: KeyVN ${{ steps.meta.outputs.tag_name }}
           body_path: ${{ runner.temp }}/release_body.md
+          make_latest: true
           files: ${{ runner.temp }}/release-apks/*.apk
           fail_on_unmatched_files: true
 
