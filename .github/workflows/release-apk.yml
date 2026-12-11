@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Phiên bản phát hành (VD: 1.3.0)'
+        description: 'Phiên bản phát hành (VD: 1.3.1)'
         required: true
-        default: '1.3.0'
+        default: '1.3.1'
         type: string
       release_notes:
         description: 'Ghi chú thay đổi mới nhất của bản phát hành'
         required: false
-        default: 'Nâng cấp lõi vá lỗi trượt phím Telex 4 tầng siêu tốc, hoàn tác tức thì bằng 1 phím Backspace, tự học danh sách trắng cá nhân khi hoàn tác từ 2 lần, và bổ sung não dự phòng sửa nhanh ngoại tuyến cho nút ✨ AI Sửa chính tả.'
+        default: 'Cập nhật biểu tượng ứng dụng Adaptive Icon KeyVN mới (hỗ trợ Themed Icons Android 13–17), đổi tên hiển thị sang KeyVN, giữ nguyên trọn bộ tính năng Telex 4 tầng + AI Sửa chính tả ngoại tuyến/trực tuyến + âm thanh Leobog HI8SE.'
         type: string
 
 permissions:
