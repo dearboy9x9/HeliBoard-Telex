@@ -120,6 +120,7 @@ fun MainSettingsScreen(
                     onClick = onClickAbout,
                     icon = R.drawable.ic_settings_about
                 ) { NextScreenIcon() }
+                CheckForUpdatesPreference()
             }
         }
     }

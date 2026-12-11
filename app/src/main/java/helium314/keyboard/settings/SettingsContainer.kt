@@ -88,4 +88,5 @@ object SettingsWithoutKey {
     const val CUSTOM_FONT = "custom_font"
     const val CUSTOM_EMOJI_FONT = "custom_emoji_font"
     const val AI_PROOFREAD_TEST_CONNECTION = "ai_proofread_test_connection"
+    const val CHECK_FOR_UPDATES = "check_for_updates"
 }

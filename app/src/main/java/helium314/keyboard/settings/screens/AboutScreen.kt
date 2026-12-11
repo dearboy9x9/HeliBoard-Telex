@@ -11,16 +11,23 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
@@ -29,11 +36,13 @@ import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SpannableStringUtils
+import helium314.keyboard.latin.utils.UpdateChecker
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsContainer
 import helium314.keyboard.settings.SettingsWithoutKey
 import helium314.keyboard.settings.Setting
+import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
@@ -54,6 +63,7 @@ fun AboutScreen(
     val items = listOf(
         SettingsWithoutKey.APP,
         SettingsWithoutKey.VERSION,
+        SettingsWithoutKey.CHECK_FOR_UPDATES,
         SettingsWithoutKey.LICENSE,
         SettingsWithoutKey.HIDDEN_FEATURES,
         SettingsWithoutKey.GITHUB_WIKI,
@@ -66,6 +76,99 @@ fun AboutScreen(
         title = stringResource(R.string.settings_screen_about),
         settings = items
     )
+}
+
+@Composable
+fun CheckForUpdatesPreference() {
+    val ctx = LocalContext.current
+    var isChecking by remember { mutableStateOf(false) }
+    var dialogResult by remember { mutableStateOf<UpdateChecker.UpdateResult?>(null) }
+
+    val cleanCurrent = remember { UpdateChecker.normalizeDisplayVersion(BuildConfig.VERSION_NAME) }
+    val subtitle = if (isChecking) {
+        stringResource(R.string.check_for_updates_checking)
+    } else {
+        stringResource(R.string.check_for_updates_current_version, cleanCurrent)
+    }
+
+    Preference(
+        name = stringResource(R.string.check_for_updates_title),
+        description = subtitle,
+        icon = R.drawable.ic_settings_update,
+        onClick = {
+            if (isChecking) return@Preference
+            if (UpdateChecker.isInstalledFromPlayStore(ctx)) {
+                UpdateChecker.openPlayStoreListing(ctx)
+                return@Preference
+            }
+            isChecking = true
+            UpdateChecker.checkForUpdatesAsync(BuildConfig.VERSION_NAME) { result ->
+                isChecking = false
+                dialogResult = result
+            }
+        }
+    ) {
+        if (isChecking) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp
+            )
+        }
+    }
+
+    when (val result = dialogResult) {
+        is UpdateChecker.UpdateResult.UpdateAvailable -> {
+            val changelogText = result.changelog.ifBlank {
+                stringResource(R.string.update_available_no_notes)
+            }
+            ThreeButtonAlertDialog(
+                onDismissRequest = { dialogResult = null },
+                onConfirmed = {
+                    UpdateChecker.openUrlInBrowser(ctx, result.apkDownloadUrl)
+                },
+                confirmButtonText = stringResource(R.string.update_download_apk),
+                cancelButtonText = stringResource(R.string.update_later),
+                neutralButtonText = stringResource(R.string.update_view_github),
+                onNeutral = {
+                    dialogResult = null
+                    UpdateChecker.openUrlInBrowser(ctx, result.htmlUrl)
+                },
+                scrollContent = true,
+                title = { Text(stringResource(R.string.update_available_title, result.latestVersion)) },
+                content = { Text(changelogText) }
+            )
+        }
+        is UpdateChecker.UpdateResult.UpToDate -> {
+            ThreeButtonAlertDialog(
+                onDismissRequest = { dialogResult = null },
+                onConfirmed = { dialogResult = null },
+                confirmButtonText = null,
+                cancelButtonText = stringResource(R.string.dialog_close),
+                neutralButtonText = stringResource(R.string.update_view_github),
+                onNeutral = {
+                    dialogResult = null
+                    UpdateChecker.openUrlInBrowser(ctx, result.htmlUrl)
+                },
+                title = { Text(stringResource(R.string.check_for_updates_title)) },
+                content = {
+                    Text(stringResource(R.string.update_up_to_date_message, result.currentVersion))
+                }
+            )
+        }
+        is UpdateChecker.UpdateResult.Error -> {
+            ThreeButtonAlertDialog(
+                onDismissRequest = { dialogResult = null },
+                onConfirmed = {
+                    UpdateChecker.openUrlInBrowser(ctx, UpdateChecker.FALLBACK_RELEASES_URL)
+                },
+                confirmButtonText = stringResource(R.string.update_open_manual_download),
+                cancelButtonText = stringResource(R.string.dialog_close),
+                title = { Text(stringResource(R.string.check_for_updates_title)) },
+                content = { Text(UpdateChecker.formatErrorMessage(ctx, result)) }
+            )
+        }
+        null -> Unit
+    }
 }
 
 fun createAboutSettings(context: Context) = listOf(
@@ -94,6 +197,9 @@ fun createAboutSettings(context: Context) = listOf(
             },
             icon = R.drawable.ic_settings_about_version
         )
+    },
+    Setting(context, SettingsWithoutKey.CHECK_FOR_UPDATES, R.string.check_for_updates_title) {
+        CheckForUpdatesPreference()
     },
     Setting(context, SettingsWithoutKey.LICENSE, R.string.license, R.string.gnu_gpl) {
         val ctx = LocalContext.current

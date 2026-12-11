@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/9f483e15-dd75-41f2-b7e9-be38c3e8c1d3
 
 ---
 
-## ✨ Bảng tính năng nổi bật (v1.3.0)
+## ✨ Bảng tính năng nổi bật (v1.4.0)
 
 | Nhóm tính năng | Mô tả chi tiết |
 |---|---|
@@ -47,6 +47,7 @@ https://github.com/user-attachments/assets/9f483e15-dd75-41f2-b7e9-be38c3e8c1d3
 | **🌐 Thanh dịch trực tiếp tích hợp 6 chiều** | Tích hợp trực tiếp ngay trên bàn phím, hỗ trợ dịch qua lại **Việt ⇄ Anh ⇄ Trung** và nút **Dịch Clipboard** 1 chạm để chèn hoặc thay thế nhanh đoạn văn đang soạn. |
 | **🔊 Âm thanh phím cơ thật `Leobog HI8SE`** | 2 chế độ âm thanh tinh gọn: **Leobog HI8SE** (cắt từ bản thu phím cơ thật với 4 biến thể phím chữ xoay vòng ngẫu nhiên + âm riêng cho Space, Backspace, Enter) và **Êm đồng bộ theo phím chữ** (loại bỏ tiếng tạch tạch chói tai). |
 | **🎨 Giao diện tối giản & Tiện ích đầy đủ** | Giao diện **Sáng / Tối tối giản hiện đại**, nhập liệu bằng giọng nói, lịch sử Clipboard (có ghim), từ điển cá nhân gõ tắt, vuốt phím Space di chuyển con trỏ mượt mà, và **Sao lưu / Khôi phục** toàn bộ cài đặt chỉ với 1 chạm. |
+| **🔄 Kiểm tra cập nhật 1 chạm ngay trong Cài đặt** | Kiểm tra bản phát hành mới nhất từ GitHub Releases ngay trong ứng dụng, tự động chọn đúng tệp APK theo chip máy và mở trình duyệt tải cài đè an toàn không cần cấp quyền cài đặt nhạy cảm. |
 
 ---
 

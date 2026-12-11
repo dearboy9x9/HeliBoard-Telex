@@ -18,6 +18,8 @@
 -keep class helium314.keyboard.latin.utils.TranslateHelper$* { *; }
 -keep class helium314.keyboard.latin.utils.AiProofreadHelper { *; }
 -keep class helium314.keyboard.latin.utils.AiProofreadHelper$* { *; }
+-keep class helium314.keyboard.latin.utils.UpdateChecker { *; }
+-keep class helium314.keyboard.latin.utils.UpdateChecker$* { *; }
 -keep class helium314.keyboard.viettelex.VietTelexCombiner { *; }
 -keep class helium314.keyboard.viettelex.VietTelexCombiner$* { *; }
 -keep class helium314.keyboard.viettelex.VietTelexSlipFixer { *; }

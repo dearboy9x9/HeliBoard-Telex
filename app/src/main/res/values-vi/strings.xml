@@ -229,4 +229,19 @@
     <string name="prefs_space_bar_text">Tuỳ chỉnh chữ cho phím khoảng cách</string>
     <string name="suggest_emojis_summary">Sử dụng từ điển biểu tượng cảm xúc trong chế độ gợi ý thường</string>
     <string name="center_suggestion_text_to_enter_summary">Khi nhấn giữ phím khoảng cách hoặc dấu câu, gợi ý ở giữa sẽ được nhập vào</string>
+    <string name="check_for_updates_title">Kiểm tra cập nhật</string>
+    <string name="check_for_updates_current_version">Phiên bản hiện tại: v%1$s</string>
+    <string name="check_for_updates_checking">Đang kiểm tra bản mới…</string>
+    <string name="update_available_title">Có bản cập nhật mới: v%1$s</string>
+    <string name="update_available_no_notes">Đã có phiên bản KeyVN mới hơn trên GitHub Releases.</string>
+    <string name="update_download_apk">Tải APK ngay</string>
+    <string name="update_view_github">Xem trên GitHub</string>
+    <string name="update_later">Để sau</string>
+    <string name="update_up_to_date_message">Bạn đang dùng phiên bản mới nhất (v%1$s)</string>
+    <string name="update_open_manual_download">Mở trang tải thủ công</string>
+    <string name="update_error_network">Không thể kết nối mạng tới GitHub. Vui lòng kiểm tra kết nối Internet rồi thử lại.</string>
+    <string name="update_error_rate_limit">GitHub đang tạm giới hạn lượt kiểm tra. Vui lòng thử lại sau hoặc mở trực tiếp trang tải.</string>
+    <string name="update_error_not_found">Chưa tìm thấy bản phát hành nào trên GitHub.</string>
+    <string name="update_error_unknown">Không thể kiểm tra cập nhật lúc này. Bạn có thể mở trang tải thủ công bên dưới.</string>
+    <string name="update_open_browser_error">Không tìm thấy trình duyệt để mở liên kết</string>
 </resources>

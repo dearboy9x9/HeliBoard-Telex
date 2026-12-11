@@ -1321,5 +1321,22 @@ New dictionary:
      string will probably be removed once data gathering is finished (end of 2026 latest) -->
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
+    <!-- In-app update checker (GitHub Releases) -->
+    <string name="check_for_updates_title">Check for updates</string>
+    <string name="check_for_updates_current_version">Current version: v%1$s</string>
+    <string name="check_for_updates_checking">Checking for updates…</string>
+    <string name="update_available_title">New update available: v%1$s</string>
+    <string name="update_available_no_notes">A new version of KeyVN is available on GitHub Releases.</string>
+    <string name="update_download_apk">Download APK</string>
+    <string name="update_view_github">View on GitHub</string>
+    <string name="update_later">Later</string>
+    <string name="update_up_to_date_message">You are on the latest version (v%1$s)</string>
+    <string name="update_open_manual_download">Open download page</string>
+    <string name="update_error_network">Cannot connect to GitHub. Please check your internet connection and try again.</string>
+    <string name="update_error_rate_limit">GitHub API rate limit reached. Please try again later or open the download page directly.</string>
+    <string name="update_error_not_found">No published release was found yet on GitHub.</string>
+    <string name="update_error_unknown">Could not check for updates right now. You can open the download page manually.</string>
+    <string name="update_open_browser_error">No browser app found to open this link</string>
+
     <!-- new strings should go above the section for gesture data gathering -->
 </resources>
